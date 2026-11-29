@@ -30,9 +30,13 @@ def _app():
 
 
 async def asgi(app, *, path="/api/assess/ecommerce", method="POST", headers=(), chunks=()):
-    """Call the ASGI app with exact chunks and headers. Returns (status, headers, body, bytes_served_to_the_app)."""
+    """Call the ASGI app with exact chunks and headers. Returns (status, headers, body, bytes_served_to_the_app).
+
+    Faithful to a real ASGI server: a request with no body still delivers ONE empty `http.request` message (never an
+    immediate `http.disconnect`), which is why an empty `chunks` means "one empty message".
+    """
     sent: list[dict] = []
-    queue = list(chunks)
+    queue = list(chunks) or [b""]
     served = {"bytes": 0}
 
     async def receive():

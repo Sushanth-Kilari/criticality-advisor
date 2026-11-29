@@ -115,6 +115,9 @@ class ActionDecision(BaseModel):
     required: list[str] = []  # confirmation and roles this action needs
     ignored_approvals: list[str] = []  # supplied approvals that do not apply to this action
     financial_band: int | None = None
+    # True for the largest financial band: two DIFFERENT people must approve. The simulation cannot verify that the role
+    # labels are different people, so this flag states a requirement, never a verified fact.
+    dual_approval_required: bool = False
     simulated: bool = True
     approvals_verified: bool = False  # always False: the simulation does not verify identities
 

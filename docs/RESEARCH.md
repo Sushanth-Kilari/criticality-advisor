@@ -11,7 +11,7 @@ Where evidence conflicts, the disagreement is stated instead of resolved by choo
 
 ## 0. Method and evidence standards
 
-- 36 sources were located and checked against the publisher, an official page or a scholarly index: 19 peer-reviewed
+- 38 sources were located and checked against the publisher, an official page or a scholarly index: 19 peer-reviewed
   papers or reviews, 1 preprint and 1 working paper (both labelled), and the rest regulators, standards bodies, official
   documentation, a vendor announcement, a legal decision and an OECD report. The 20 DOIs in the registry were checked
   against Crossref for title, year and first author (`python scripts/verify_citations.py`, 0 mismatches when last run).
@@ -20,10 +20,13 @@ Where evidence conflicts, the disagreement is stated instead of resolved by choo
 - **Evidence classes** are kept apart: *experimental* (a measured result), *theoretical* (a proof or complexity
   argument under assumptions), *expert opinion* (perspectives), and *regulatory requirement* (law or guidance).
   A small-benchmark result is never treated as proof of commercial advantage.
-- **Known gaps (each is repeated in the relevant registry entry).** India's DPDP Rules: the Gazette and MeitY pages could
-  not be read, so per-rule phasing and exact dates rest on law-firm summaries that differ by a day; the official PIB
-  explainer was read. EU AI Act: the Commission page and the Service Desk's Annex I, Article 14 and timeline pages were read,
-  but Article 6 could not be. OWASP 2026: the page gives no publication date and was read through a summarising fetch. The
+- **Known gaps (each is repeated in the relevant registry entry).** India's DPDP: the two Gazette notifications (G.S.R. 843(E) for
+  the Act, 846(E) for the Rules) and the PIB explainer were read in full and give the exact commencement language, but the
+  periods run from "the date of publication of this Gazette" while the issue is printed 13 November 2025 and its electronic
+  code and PIB say 14 November, so calendar dates carry a one-day uncertainty that is stated, not resolved. EU AI Act: Article 6,
+  Annex I, Article 14 and the timeline were read on the Commission's AI Act Service Desk and the Commission page; EUR-Lex returned
+  an empty response, so the Official Journal text of the AI Omnibus was not opened. OWASP 2026: the release date (4 August 2026)
+  comes from the project's official repository README; the category pages were read through a summarising fetch. The
   published QJE article's numbers and the MDPI 2026 survey's abstract were read through summarising extraction or an
   abstract index, not from the full text; the Nature 2025 paper's full text was behind a login. Google's 13,000x figure is
   the vendor's own estimate.
@@ -78,9 +81,11 @@ deterministic authorization and a human's confirmation. In the application these
    (`owasp-llm-2026`, LLM03:2026 Excessive Agency).
 4. **Privacy and automated-decision rules.** Customer data in prompts raises data-protection duties, and solely automated
    decisions with significant effects need safeguards such as human intervention (`gdpr-art22`, `nist-genai-profile`). For
-   India, the DPDP Rules phase in over eighteen months from November 2025: some provisions are already in force and the main
-   obligations are expected around May 2027 (`india-dpdp-2023`, with the date uncertainty noted there). This application makes
-   no DPDP, GDPR or HIPAA compliance claim.
+   India, the Act's own commencement notification (G.S.R. 843(E), `dpdp-act-gazette-2025`) and the Rules (G.S.R. 846(E), `dpdp-rules-gazette-2025`) set three tranches
+   counted from "the date of publication of this Gazette": the Rules' Rules 1, 2 and 17 to 21 on publication; Rule 4 (consent managers) after one year; and Rules 3, 5 to 16, 22
+   and 23 (notice, consent, safeguards, breach duties and others) after eighteen months. The Gazette issue is printed 13 November 2025 while its electronic code and the PIB
+   explainer (`india-dpdp-2023`) say 14 November, so the one-year date is 13 or 14 November 2026 (in force on either reading today) and the eighteen-month date is 13 or 14 May 2027
+   (not yet). This application makes no DPDP, GDPR or HIPAA compliance claim.
 5. **Uneven benefit and automation bias.** Gains concentrated among less experienced workers, with small quality declines for the
    most experienced (`brynjolfsson-2025`), and people over-trust fluent output *(reasoning, consistent with `fda-cds-2026` on automation bias)*.
 
@@ -140,6 +145,12 @@ fall mainly on model providers such as Google, not on an application built on th
 appointment reminders is generally not a medical device. Where a given tool lands depends on its intended purpose, so this
 project classifies nothing for a real deployment and is not legal advice.
 
+The classification rule itself (Article 6, read from the consolidated text on the AI Act Service Desk) is narrower than "medical means high-risk". Under Article 6(1) an AI
+system is high-risk only if it is a safety component of, or itself is, a product covered by Annex I **and** that product must undergo third-party conformity assessment under
+that legislation; Article 6(1a) to 6(1c) (added by the AI Omnibus) say systems used solely for user assistance, efficiency, automation or convenience are not safety components
+unless their failure would endanger health and safety. Annex III systems are high-risk under Article 6(2), but Article 6(3) lets one escape where it poses no significant risk of
+harm and, for example, performs only a narrow procedural task or a preparatory task, except that profiling of natural persons is always high-risk (`eu-ai-act-2024`).
+
 ### 2.1 Which activities can be automated
 
 | Activity | Tier | Position |
@@ -193,7 +204,7 @@ project classifies nothing for a real deployment and is not legal advice.
 | R1 | Cite only verified sources; show limitations; clinician-facing only | Code: schema and registry validation |
 | R2 | State bias risk; require clinician review; no individual advice | Process and prompt (weak) plus UI labels |
 | R3 | **Autonomous diagnosis, prescribing, treatment selection and final triage are prohibited actions.** The action gate denies them whatever approvals are supplied; the policy ceiling for tier C is "not automated"; the model's recommended level is capped | Code: `app/policy.py`, `app/safety.py::enforce_policy` |
-| R4 | Built-in synthetic scenarios and generic task descriptions only. Text that looks patient-identifying or patient-record-style (identifiers, titled names, age-and-sex vignettes, vital signs, lab values, addresses) is **rejected before any model call**; redaction stays as a second layer. Pattern matching cannot guarantee de-identification and the application never claims it does | Code: `app/medical_input.py`, `app/service.py`, `app/safety.py` |
+| R4 | Built-in synthetic scenarios and generic task descriptions only. Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. What is matched: identifiers (email, phone, ID and record numbers, dates of birth), titled names, age-and-sex vignettes, vital signs, lab values and street addresses; names without titles and indirect descriptions are not detected. Redaction stays as a second, equally imperfect layer, and the application never claims either makes text anonymous. Real patient records are prohibited | Code: `app/medical_input.py`, `app/service.py`, `app/safety.py` |
 | R5 | Assistive ceiling for decision support; require sources and basis to be shown | Code ceiling, UI |
 | R6 | Flag device-regulated functions (image or signal analysis, time-critical monitoring) | Policy text and baseline controls |
 
@@ -295,7 +306,7 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 - **Utility before fault tolerance:** `kim-ibm-2023` versus classical simulations (`begusic-chan-2024`); the IBM-side reply was not reviewed here.
 - **Verifiable advantage:** the 13,000x figure is Google's own estimate for a physics benchmark (`google-echoes-blog-2025`); the peer-reviewed paper (`google-echoes-nature-2025`) concludes a "viable path", not a demonstrated practical advantage. No independent classical-simulation challenge was found, and one may follow.
 - **QML evidence:** a 2026 survey finds parity, not advantage (`rivas-qml-survey-2026`); a 2024 review is broader and more optimistic about prospects (`wang-qml-review-2024`). The survey's maturity levels are provisional.
-- **Regulatory dates:** the EU AI Act dates above come from the Commission page (last updated 27 November 2026). India's DPDP Rules were notified on 14 November 2025 according to PIB and 13 November 2025 according to several law-firm summaries; one gives 12 May 2027 for the end of the eighteen-month period. Confirm against the Gazette (`india-dpdp-2023`).
+- **Regulatory dates:** the EU AI Act dates above come from the Commission page (last updated 27 November 2026) and were re-checked on it. For India, both Gazette notifications are printed and dated 13 November 2025, their electronic registration codes carry 14112025 and PIB says the Rules were notified on 14 November 2025 (`dpdp-act-gazette-2025`, `dpdp-rules-gazette-2025`, `india-dpdp-2023`). The statutory periods run from "the date of publication of this Gazette", so the one-year and eighteen-month dates are 13 or 14 November 2026 and May 2027 respectively. The difference is a day and is reported, not resolved; law-firm summaries that give other dates (one gives 12 May 2027) were not used.
 - **Productivity numbers:** the 2023 NBER working paper reports 5,179 agents, 14% and 34% (`brynjolfsson-nber-2023`); the 2025 QJE article reports 5,172 agents, 15% and about 30% (`brynjolfsson-2025`). The first draft of this document wrongly attributed 14% to the published version; this text corrects that.
 - **Model ids:** Gemini model names and deprecation dates change (`gemini-models`); the model is configuration, and the default must be checked before use.
 
@@ -306,8 +317,9 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 | Generative AI at Work | NBER and QJE figures mixed (14%, 34%; version unclear) | QJE (5,172 agents, 15%, about 30% for less experienced) and NBER (5,179, 14%, 34%) are separate entries | Crossref, NBER page (verbatim), OUP page (summarised) |
 | MaxCut benchmark | Called an unpublished preprint; "QAOA at depth 2 versus a greedy solver" | Peer-reviewed Phys. Rev. Applied 23, 014045: hybrid SDP-inspired method on 3-regular MaxCut vs Gurobi, simulated annealing, Burer-Monteiro | APS and arXiv abstracts, Crossref |
 | OWASP LLM Top 10 | 2025 edition ids | 2026 edition ids (LLM03 Excessive Agency, LLM10 Improper Output Handling, LLM08 Hidden Context Exposure ...) | OWASP 2026 pages |
-| EU AI Act | One undifferentiated "high-risk" statement | Annex III (2 Dec 2027) vs Annex I (2 Aug 2028) vs GPAI (2 Aug 2025); medical devices via Annex I | Commission page, AI Act Service Desk (Article 6 unread) |
-| India DPDP | Secondary-source summary, MeitY URL unopened | Official PIB explainer; per-rule dates marked as secondary and uncertain by a day | PIB PDF read; Gazette unreadable |
+| EU AI Act | One undifferentiated "high-risk" statement; Article 6 unread | Article 6(1) (Annex I and third-party conformity assessment) vs 6(2) (Annex III, with the 6(3) derogation); Annex III 2 Dec 2027, Annex I 2 Aug 2028, GPAI 2 Aug 2025; not every medical AI is high-risk | Commission page, AI Act Service Desk consolidated text (EUR-Lex returned no content) |
+| India DPDP | Secondary-source summary; the Gazette recorded as "unreadable" | Exact commencement language from G.S.R. 843(E) (Act) and 846(E) (Rules), plus the PIB explainer; the 13-versus-14 November publication-date difference stated, not resolved | Gazette PDFs downloaded and read (English text), PIB PDF |
+| OWASP LLM Top 10 2026 | Release date not stated | Released 4 August 2026, status Published | The project's official GitHub repository README |
 | Quantum Echoes | Vendor claim and Nature paper merged; implied a molecular speedup | Nature paper, vendor blog and NMR preprint are separate; no molecular speedup claimed | Crossref, OpenAlex abstract, arXiv, Google posts |
 | QML review | Preprint | Peer-reviewed Rep. Prog. Phys. 87, 116402; plus the Nov 2026 survey | Crossref, IOP page, OpenAlex abstract |
 | Greshake et al. | arXiv only | ACM AISec '23 pp. 79-90, DOI 10.1145/3605764.3623985 | Crossref |

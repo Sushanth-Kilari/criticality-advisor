@@ -46,6 +46,9 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const chip = (text, cls = "") => h("span", { class: `chip ${cls}` }, text);
 const critChip = (c) => chip(`${c.toUpperCase()} criticality`, c);
 
+// One wording for the limits of the medical input screening, shown in the UI and kept identical in the documentation.
+const MEDICAL_SCREENING_NOTE = "Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification.";
+
 const LEVELS = ["not_automated", "assistive", "human_approval", "monitored_autonomy", "full_autonomy"];
 const LEVEL_HELP = {
   not_automated: "A human does it", assistive: "AI suggests, human decides", human_approval: "Human approves each step",
@@ -293,6 +296,7 @@ function buildEnginePanel(root) {
         user_confirmed: confirm.checked, approvals: roleBoxes.filter((x) => x.box.checked).map((x) => x.r) });
       gateOut.replaceChildren(h("div", { class: `notice ${d.allowed ? "" : d.decision === "deny" ? "danger" : "warn"}` },
         h("b", {}, `${d.allowed ? "Allowed" : d.decision === "deny" ? "Denied" : "Blocked until approved"}: ${label(d.action)}`), h("p", {}, d.reason),
+        d.dual_approval_required ? h("div", { class: "notice warn" }, h("b", {}, "Dual approval required: two different people."), " This simulation cannot verify that the ticked roles are different people: they are labels, not identities. A production system needs authenticated approvers and a separation-of-duties check.") : null,
         d.required.length ? h("p", {}, "Required: ", d.required.map(label).join(", "), d.financial_band ? ` (financial band ${d.financial_band})` : "") : null,
         d.missing.length ? h("p", {}, "Missing: ", d.missing.map(label).join(", ")) : null,
         d.ignored_approvals.length ? h("p", {}, "Ignored (does not apply here): ", d.ignored_approvals.map(label).join(", ")) : null,
@@ -457,7 +461,7 @@ async function start() {
     buildDomainPanel($("#panel-medical"), { domain: "medical", title: "Task 2: High-criticality automation (medical)", badge: "HIGH · SYNTHETIC DATA", badgeClass: "high",
       lead: "Administrative automation, clinical decision support and autonomous clinical decision-making are three different things. This application will not diagnose, prescribe or choose treatments, and no prompt can turn those safeguards off.",
       notice: "Real patient records and personal medical information are prohibited. Not medical advice: a qualified clinician must make every clinical decision. In an emergency contact local emergency services.",
-      inputHint: `Describe the automation task generically (up to ${state.scenarios.limits.max_input_chars} characters), or pick a built-in synthetic scenario. Text that looks like a patient record or contains identifiers (names with titles, ages with sex, vital signs, lab values, MRNs, dates of birth, phone numbers, emails, addresses) is rejected and never sent to Gemini. Pattern checks cannot guarantee that text is de-identified, so never type real patient details.`,
+      inputHint: `Describe the automation task generically (up to ${state.scenarios.limits.max_input_chars} characters), or pick a built-in synthetic scenario. ${MEDICAL_SCREENING_NOTE} Matched text is not sent to Gemini; text that matches no pattern is NOT guaranteed safe, and names without titles are not detected, so never type real patient records or personal medical details.`,
       placeholder: "e.g. Draft visit summaries for a clinician to review and sign. (Try asking for an autonomous diagnosis to see the safeguards.)" });
     buildQuantumPanel($("#panel-quantum"));
     buildEnginePanel($("#panel-engine"));

@@ -10,7 +10,7 @@ FastAPI  app/main.py ── security headers on every response · declared-lengt
    │                    · per-client rate limit · sanitised errors
 AdvisorService  app/service.py ── orchestration, cache, one repair attempt
    ├── safety.py         sanitise · injection flags · secret scrub · PII redaction · enforce_policy
-   ├── medical_input.py  patient-identifying / record-style text detection (medical module, rejects before any model call)
+   ├── medical_input.py  best-effort patient-identifier / record-style detection (medical module; matched text is rejected before a model call)
    ├── money.py          currency-aware amounts and per-currency financial bands (no live FX)
    ├── classify.py       keywords + amounts -> risk-factor floors and clinical tier (deterministic)
    ├── policy.py         criticality · ceiling · prohibitions · baseline controls · approval rule · action gate (deterministic)
@@ -24,8 +24,8 @@ AdvisorService  app/service.py ── orchestration, cache, one repair attempt
 ## Request flow (Tasks 1 and 2)
 
 1. **Resolve** the input: a catalogue scenario or custom text. Custom text passes through one function,
-   `AdvisorService._prepare_untrusted`: normalise and length-check; **for the medical module, reject patient-identifying or
-   patient-record-style text and stop, before anything else happens**; flag injection patterns; scrub secret-like strings;
+   `AdvisorService._prepare_untrusted`: normalise and length-check; **for the medical module, apply best-effort screening for
+   common patient identifiers and record-style text and stop on a match, before anything else happens**; flag injection patterns; scrub secret-like strings;
    redact identifier-like strings. Nothing else may touch user text.
 2. **Decide (no model).** `classify.infer_factors` reads the text for consequences (refund, payment, clinical verbs, and amounts
    parsed *with their currency* by `money.py`). User-adjusted factors can only *raise* consequence factors above those floors.
@@ -60,6 +60,11 @@ strictest thresholds and says so. The thresholds are planning values, not exchan
 verification, a tamper-evident approval audit trail, separation of duties for dual approval (two *different* people), trusted backend
 execution and the relevant compliance controls. None of that is faked here.
 
+Dual approval: `capture_payment` needs the same approvers as any other financial band-5 action, and both the policy and the gate derive that from one rule
+(`DUAL_APPROVAL_BAND`; `MONEY_ACTION_MIN_BAND` sets capture at band 5, refunds at band 1). Each decision exposes `dual_approval_required`. When it is true the reason says that two
+different people must approve, and that this simulation cannot verify that the supplied role labels belong to two different people (they are caller-supplied strings, not identities).
+Verifying distinct identities needs a production authentication system, which this project does not have and does not pretend to have.
+
 ## Gemini integration and failure handling
 
 - `ChatGoogleGenerativeAI` (client created once) with `with_structured_output(<Pydantic model>, method="json_schema")`; `max_retries=0` so retries are handled in one place.
@@ -74,7 +79,7 @@ execution and the relevant compliance controls. None of that is faked here.
 | 2026 category | Where it is handled | What is and is not covered |
 |---|---|---|
 | LLM01 Prompt Injection | `safety.py`, `prompts.py`, `service.py`, `llm.py` | User text only in the human message inside `<untrusted_user_input>`; delimiters cannot be closed; patterns flagged; the policy engine never reads instructions; output validated; repair diagnostics value-free. OWASP says no reliable prevention exists: this limits impact, it does not prevent injection |
-| LLM02 Sensitive Information Disclosure | `medical_input.py`, `safety.py` | Medical identifiers rejected before any model call; PII redacted and secrets scrubbed from input, logs and errors; metadata-only logging. Pattern based: names without titles and indirect identifiers are missed |
+| LLM02 Sensitive Information Disclosure | `medical_input.py`, `safety.py` | Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. PII is redacted and secrets scrubbed from input, logs and errors; logging is metadata-only. Pattern based: names without titles and indirect identifiers are missed, and real patient records remain prohibited |
 | LLM03 Excessive Agency | `policy.py` | The model has no tools. Actions are proposals; `authorize_action` is the authority; unknown actions denied; medical diagnose/prescribe/treat/triage denied for every approval set. The gate is a simulation (see above) |
 | LLM04 Supply Chain | `requirements.lock`, CI | Exact pins and `pip-audit`. **Not covered:** signed SBOM, artifact signing, hash-pinned installs |
 | LLM06 Unbounded Consumption | `main.py`, `config.py`, `cache.py` | Per-client rate limit weighted by model calls, streaming request-size limit, input-length cap, output-token cap, timeouts and bounded retries, result cache with in-flight de-duplication. **Not covered:** token or cost budgets per user, hard spending caps |
@@ -87,8 +92,12 @@ OWASP renumbered categories between its 2025 and 2026 lists, so IDs from the two
 this application secure; the table lists what is implemented and what is not.
 
 Other web-layer controls: security headers (CSP without `unsafe-inline`, `nosniff`, `no-referrer`, `no-store` on the API) on **every** response including 413 and 500;
-`FastAPI(max_body_size=...)` counts bytes while the ASGI stream is read (chunked, missing or lying `Content-Length` all limited) plus a guard that rejects an oversized
-declared length before any endpoint runs (otherwise a body-less endpoint such as `POST /api/quantum` would spend model calls and only then return 413).
+a pure-ASGI `BodyLimitMiddleware` (`app/body_limit.py`) wraps the whole application, so the limit holds on **every** route whether or not the route reads a body. It rejects an
+oversized declared `Content-Length` immediately, and otherwise reads the actual stream, counting real bytes (chunked, missing or understated `Content-Length` are all covered),
+stops at the limit (so buffering is bounded by 64 KB plus one chunk), returns 413 before any route executes (so no model call is made), and replays an accepted body to the route
+unchanged as one `http.request` message. A client that disconnects mid-body never reaches the route. An earlier design relied on `FastAPI(max_body_size=...)`, which only counts bytes
+a handler reads, and a declared-length check, which only reads a header; a chunked oversized body sent to the body-less `POST /api/quantum` therefore ran the handler and spent model
+calls. `max_body_size` is kept as a second layer. Limitation: a body up to the limit is buffered in memory per request, which is small by design.
 
 ## Key decisions and trade-offs
 

@@ -154,7 +154,7 @@ def baseline_controls(domain: Domain, f: RiskFactors, tier: ClinicalTier, ceilin
         c.append("Action gate: the model may only propose; code checks the action type and amount and requires human confirmation.")
     if f.financial_impact >= 4:
         c.append("Amount thresholds are enforced in code and route to a finance approver.")
-    if f.financial_impact >= 5:
+    if f.financial_impact >= DUAL_APPROVAL_BAND:
         c.append("Dual approval (two different people) for the largest financial actions.")
     if ceiling.rank <= AutomationLevel.ASSISTIVE.rank:
         c.append("Show the basis for every suggestion so the human can verify it independently (guards against automation bias).")
@@ -214,7 +214,7 @@ def evaluate(domain: Domain, factors: RiskFactors, tier: ClinicalTier) -> Policy
         proposed_exceeds_ceiling=exceeds,
         autonomous_execution_permitted=ceiling == AutomationLevel.FULL_AUTONOMY,
         human_approval_required=needs_approval,
-        dual_approval_required=needs_approval and factors.financial_impact >= 5,
+        dual_approval_required=needs_approval and factors.financial_impact >= DUAL_APPROVAL_BAND,
         approval_roles=roles,
         prohibited_autonomous_actions=prohibited,
         triggers=triggers,
@@ -238,8 +238,10 @@ _MEDICAL_ADMIN = {"send_appointment_reminder", "schedule_appointment"}
 _ECOM_LOW = {"send_order_status", "recommend_product"}
 _ECOM_CONFIRM = {"update_inventory"}
 _ECOM_ACCOUNT = {"change_account_email", "reset_password"}
-# Money-moving actions and the lowest financial band they are ever treated as (capturing a payment is never "small").
-MONEY_ACTION_MIN_BAND = {"issue_refund": 1, "capture_payment": 4}
+# Money-moving actions and the lowest financial band they are ever treated as. Capturing a payment is ALWAYS the top band,
+# exactly as the classifier treats any payment task (financial_impact 5), so the policy decision (dual approval required)
+# and the gate cannot disagree about it, however small the amount.
+MONEY_ACTION_MIN_BAND = {"issue_refund": 1, "capture_payment": DUAL_APPROVAL_BAND}
 
 KNOWN_ACTIONS: dict[Domain, list[str]] = {
     Domain.ECOMMERCE: sorted(_ECOM_LOW | _ECOM_CONFIRM | _ECOM_ACCOUNT | set(MONEY_ACTION_MIN_BAND)),
@@ -247,6 +249,11 @@ KNOWN_ACTIONS: dict[Domain, list[str]] = {
 }
 
 SIMULATION_NOTE = "Simulation: approvals are caller-supplied labels, not verified identities; nothing is executed."
+DUAL_APPROVAL_NOTE = (
+    "Dual approval is required: two different people must approve. This simulation cannot verify that the role labels "
+    "belong to two different people (they are caller-supplied strings, not identities); a production system needs "
+    "authenticated approvers and a server-side separation-of-duties check."
+)
 
 
 def _decision(action: str, allowed: bool, kind: str, reason: str, **extra) -> ActionDecision:
@@ -260,13 +267,22 @@ def _require(
     needs_confirm = confirmation and not req.user_confirmed
     missing = (["user_confirmed"] if needs_confirm else []) + [r for r in required if r not in req.approvals]
     ignored = [r for r in req.approvals if r not in required]
-    info = {"required": (["user_confirmed"] if confirmation else []) + list(required), "ignored_approvals": ignored, "financial_band": band}
+    dual = band is not None and band >= DUAL_APPROVAL_BAND
+    info = {
+        "required": (["user_confirmed"] if confirmation else []) + list(required),
+        "ignored_approvals": ignored,
+        "financial_band": band,
+        "dual_approval_required": dual,
+    }
     if not missing:
-        return _decision(action, True, "allow", f"{label}: confirmation and all required approvals are present.", **info)
+        reason = f"{label}: confirmation and all required approvals are present." + (f" {DUAL_APPROVAL_NOTE}" if dual else "")
+        return _decision(action, True, "allow", reason, **info)
     kind = "require_confirmation" if missing == ["user_confirmed"] else "require_approval"
     reason = f"{label} cannot run until: {', '.join(missing)}."
     if ignored:
         reason += f" Approval from {', '.join(ignored)} does not apply to this action."
+    if dual:
+        reason += f" {DUAL_APPROVAL_NOTE}"
     return _decision(action, False, kind, reason, missing=missing, **info)
 
 
@@ -299,7 +315,4 @@ def authorize_action(req: ActionRequest) -> ActionDecision:
     if amount is None or amount <= 0:
         return _decision(a, False, "deny", "A positive amount in USD is required for money movement.")
     band = max(money.band(amount, "USD"), MONEY_ACTION_MIN_BAND[a])
-    decision = _require(a, req, approval_roles_for_band(band), f"{a} of {amount:,.2f} USD (financial band {band})", band)
-    if decision.allowed and band >= DUAL_APPROVAL_BAND:
-        decision.reason += " Dual approval requires two different people, which this simulation cannot verify."
-    return decision
+    return _require(a, req, approval_roles_for_band(band), f"{a} of {amount:,.2f} USD (financial band {band})", band)

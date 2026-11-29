@@ -13,11 +13,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.datastructures import Headers, MutableHeaders
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import policy
+from app.body_limit import BodyLimitMiddleware
 from app.config import Settings, get_settings
 from app.errors import AdvisorError, RateLimitedError
 from app.llm import GeminiGateway, ModelGateway
@@ -82,34 +83,15 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
-class DeclaredLengthGuard:
-    """Pure ASGI: reject a request whose declared Content-Length already exceeds the limit BEFORE any endpoint runs.
+class SecureFastAPI(FastAPI):
+    """FastAPI with the security headers on every response and the universal body limit, both outermost.
 
-    FastAPI's streaming `max_body_size` enforces the real byte count while a body is being read. An endpoint that
-    never reads a body (POST /api/quantum) would otherwise run to completion, spending model calls, and only then
-    have its response replaced by a 413. This guard closes that gap; the streaming limit still covers chunked
-    bodies and wrong or missing Content-Length headers.
+    Order, outermost first: security headers -> body limit -> FastAPI (its own `max_body_size` stays as a second layer).
+    The body limit runs before routing, so it protects routes that never read a body (see app/body_limit.py).
     """
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
-        self.app = app
-        self.max_bytes = max_bytes
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http":
-            declared = Headers(scope=scope).get("content-length", "")
-            if declared.isdigit() and int(declared) > self.max_bytes:
-                body = {"error": {"code": "http_413", "message": "The request is too large."}}
-                await JSONResponse(body, status_code=413, headers={"Connection": "close"})(scope, receive, send)
-                return
-        await self.app(scope, receive, send)
-
-
-class SecureFastAPI(FastAPI):
-    """FastAPI with the security headers on every response and an early declared-length check, both outermost."""
-
     def build_middleware_stack(self) -> ASGIApp:
-        return SecurityHeadersMiddleware(DeclaredLengthGuard(super().build_middleware_stack(), MAX_BODY_BYTES))
+        return SecurityHeadersMiddleware(BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES))
 
 
 class RateLimiter:
@@ -151,8 +133,8 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     service = AdvisorService(gateway or GeminiGateway(settings), settings)
     limiter = RateLimiter(settings.rate_limit_per_minute)
     # Interactive docs are disabled: Swagger UI loads scripts from a CDN, which the strict CSP (and a small attack surface) forbids.
-    # max_body_size counts bytes while the ASGI request stream is read (and checks Content-Length up front), so
-    # chunked bodies, a missing Content-Length and a lying Content-Length are all limited, and reading stops at the limit.
+    # The universal limit is BodyLimitMiddleware (SecureFastAPI): it bounds the stream before any route runs. FastAPI's own
+    # max_body_size is kept as a second, independent layer for routes that parse a body.
     app = SecureFastAPI(
         title="Criticality-Aware AI Automation Advisor",
         version=VERSION,

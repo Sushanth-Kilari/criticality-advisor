@@ -141,7 +141,9 @@ def test_task1_policy_check_and_assessment_show_five_and_five_and_the_approval_r
 def test_task2_shows_the_patient_data_prohibition_and_rejects_patient_records(page, base_url):
     panel = open_tab(page, base_url, "medical")
     assert "Real patient records and personal medical information are prohibited" in panel.inner_text()
-    assert "never sent to Gemini" in panel.inner_text()
+    shown = " ".join(panel.inner_text().split())
+    assert "best-effort screening, not guaranteed de-identification" in shown  # the limit is stated, not just the rule
+    assert "Matched text is not sent to Gemini" in shown and "NOT guaranteed safe" in shown
     panel.locator("#medical-task").fill("Summarise notes for Patient: Jane Roe, MRN: A1234567, DOB: 04/05/1980")
     panel.get_by_role("button", name="Analyse with Gemini").click()
     alert = panel.get_by_role("alert")
