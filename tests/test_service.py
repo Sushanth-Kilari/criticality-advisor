@@ -234,3 +234,13 @@ async def test_report_escapes_model_text():
     rep = await _svc(gw).report(ReportRequest(
         ecommerce=DomainRequest(scenario_id="ecom-refund-high"), medical=DomainRequest(scenario_id="med-appointment")))
     assert "[here](http://evil" not in rep.markdown and "<script>" not in rep.markdown
+
+
+async def test_pasted_api_keys_never_reach_the_model_or_the_response():
+    gw = FakeGateway()
+    key = "REDACTED_FAKE_KEY"
+    r = await _svc(gw).assess(Domain.ECOMMERCE, DomainRequest(task=f"Use my key {key} to refund an order, api_key=abcdef123456789"))
+    assert key not in str(gw.calls[0][1]) and "abcdef123456789" not in str(gw.calls[0][1])
+    assert key not in r.task_shown and any("Secret-like" in n for n in r.safety_notes)
+    q = await _svc(FakeGateway()).ask_quantum(f"token={key} will quantum replace LLMs?")
+    assert key not in q.question_shown

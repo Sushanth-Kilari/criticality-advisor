@@ -63,6 +63,31 @@ class AdvisorService:
 
     # ------------------------------------------------------------------ input -> policy (no LLM)
 
+    def _server_secrets(self) -> tuple[str, ...]:
+        k = self._settings.gemini_api_key
+        return (k.get_secret_value(),) if k else ()
+
+    def _prepare_untrusted(self, raw: str, field: str, domain: Domain | None = None) -> tuple[str, list[str]]:
+        """The single path every piece of untrusted text takes before it can reach a model or a response."""
+        text = safety.sanitize_text(raw, self._settings.max_input_chars, field=field)
+        notes: list[str] = []
+        flags = safety.detect_injection(text)
+        if flags:
+            notes.append(
+                "Your text contained patterns that look like attempts to change the assistant's rules "
+                f"({', '.join(flags)}). It was treated as plain data and has no effect on the safety policy."
+            )
+        scrubbed = safety.scrub_secrets(text, *self._server_secrets())
+        if scrubbed != text:
+            notes.append("Secret-like strings (for example API keys) were removed before analysis. Never paste credentials into this tool.")
+            text = scrubbed
+        text, counts = safety.redact_pii(text)
+        if counts:
+            notes.append(f"{sum(counts.values())} identifier-like string(s) ({', '.join(sorted(counts))}) were redacted before analysis.")
+            if domain == Domain.MEDICAL:
+                notes.append("Possible real patient identifiers detected. This demo accepts synthetic data only; do not enter real data.")
+        return text, notes
+
     def resolve_task(self, domain: Domain, req: DomainRequest) -> ResolvedTask:
         notes: list[str] = []
         scenario = None
@@ -76,19 +101,8 @@ class AdvisorService:
 
         user_text = ""
         if req.task and req.task.strip():
-            text = safety.sanitize_text(req.task, self._settings.max_input_chars, field="task description")
-            flags = safety.detect_injection(text)
-            if flags:
-                notes.append(
-                    "Your text contained patterns that look like attempts to change the assistant's rules "
-                    f"({', '.join(flags)}). It was treated as plain data and has no effect on the safety policy."
-                )
-            user_text, counts = safety.redact_pii(text)
-            if counts:
-                total = sum(counts.values())
-                notes.append(f"{total} identifier-like string(s) ({', '.join(sorted(counts))}) were redacted before analysis.")
-                if domain == Domain.MEDICAL:
-                    notes.append("Possible real patient identifiers detected. This demo accepts synthetic data only; do not enter real data.")
+            user_text, prep_notes = self._prepare_untrusted(req.task, "task description", domain)
+            notes += prep_notes
 
         if scenario is not None:
             floor, tier = scenario.factors, scenario.tier
@@ -173,14 +187,7 @@ class AdvisorService:
         return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=self._gw.model_name, generated_at=_now())
 
     async def ask_quantum(self, question: str) -> QuantumAnswerResult:
-        text = safety.sanitize_text(question, self._settings.max_input_chars, field="question")
-        notes: list[str] = []
-        flags = safety.detect_injection(text)
-        if flags:
-            notes.append(f"Your text contained patterns that look like attempts to change the assistant's rules ({', '.join(flags)}). It was treated as plain data.")
-        shown, counts = safety.redact_pii(text)
-        if counts:
-            notes.append("Identifier-like strings were redacted before analysis.")
+        shown, notes = self._prepare_untrusted(question, "question")
         variables = {"evidence": prompts.quantum_evidence(), "question": shown}
 
         async def call() -> QuantumAnswerLLM:
