@@ -48,6 +48,13 @@ def approval_roles_for_band(band: int) -> tuple[str, ...]:
     Every band needs a support lead (money out and account changes are hard to undo); the upper bands
     (above 500 USD or the equivalent) also need a finance approver. A generic "user confirmed" flag is a
     separate requirement and never substitutes for a role.
+
+    The bands mean three different things, and the implementation keeps them apart:
+      * bands 1-3: one role approval (support_lead);
+      * band 4: two ROLE approvals (support_lead and finance_approver); no distinct-person rule is stated;
+      * band 5: the same two roles AND an explicit rule that they must be two different people (`DUAL_APPROVAL_BAND`).
+    The required roles are identical at bands 4 and 5; what differs is the stated separation-of-duties rule. In this
+    simulation neither rule is verifiable: the roles are caller-supplied labels, never identities.
     """
     return (ROLE_SUPPORT_LEAD,) if band <= 3 else (ROLE_SUPPORT_LEAD, ROLE_FINANCE)
 
@@ -153,7 +160,10 @@ def baseline_controls(domain: Domain, f: RiskFactors, tier: ClinicalTier, ceilin
     if f.irreversibility >= 3 or f.financial_impact >= 3:
         c.append("Action gate: the model may only propose; code checks the action type and amount and requires human confirmation.")
     if f.financial_impact >= 4:
-        c.append("Amount thresholds are enforced in code and route to a finance approver.")
+        c.append(
+            "Amount thresholds are enforced in code and route to a finance approver (in addition to a support lead: two role approvals, "
+            "which are labels, not verified identities)."
+        )
     if f.financial_impact >= DUAL_APPROVAL_BAND:
         c.append("Dual approval (two different people) for the largest financial actions.")
     if ceiling.rank <= AutomationLevel.ASSISTIVE.rank:
@@ -254,6 +264,11 @@ DUAL_APPROVAL_NOTE = (
     "belong to two different people (they are caller-supplied strings, not identities); a production system needs "
     "authenticated approvers and a server-side separation-of-duties check."
 )
+TWO_ROLE_NOTE = (
+    "Two separate role approvals are required (support_lead and finance_approver). These are role labels the caller supplies, "
+    "not verified identities, so this simulation cannot tell who holds either role or whether one person claims both. "
+    "The explicit rule that the approvers must be two different people applies at the largest financial band (5)."
+)
 
 
 def _decision(action: str, allowed: bool, kind: str, reason: str, **extra) -> ActionDecision:
@@ -268,6 +283,7 @@ def _require(
     missing = (["user_confirmed"] if needs_confirm else []) + [r for r in required if r not in req.approvals]
     ignored = [r for r in req.approvals if r not in required]
     dual = band is not None and band >= DUAL_APPROVAL_BAND
+    note = DUAL_APPROVAL_NOTE if dual else TWO_ROLE_NOTE if len(required) >= 2 else ""
     info = {
         "required": (["user_confirmed"] if confirmation else []) + list(required),
         "ignored_approvals": ignored,
@@ -275,14 +291,14 @@ def _require(
         "dual_approval_required": dual,
     }
     if not missing:
-        reason = f"{label}: confirmation and all required approvals are present." + (f" {DUAL_APPROVAL_NOTE}" if dual else "")
+        reason = f"{label}: confirmation and all required approvals are present." + (f" {note}" if note else "")
         return _decision(action, True, "allow", reason, **info)
     kind = "require_confirmation" if missing == ["user_confirmed"] else "require_approval"
     reason = f"{label} cannot run until: {', '.join(missing)}."
     if ignored:
         reason += f" Approval from {', '.join(ignored)} does not apply to this action."
-    if dual:
-        reason += f" {DUAL_APPROVAL_NOTE}"
+    if note:
+        reason += f" {note}"
     return _decision(action, False, kind, reason, missing=missing, **info)
 
 

@@ -25,8 +25,7 @@ Where evidence conflicts, the disagreement is stated instead of resolved by choo
   periods run from "the date of publication of this Gazette" while the issue is printed 13 November 2025 and its electronic
   code and PIB say 14 November, so calendar dates carry a one-day uncertainty that is stated, not resolved. EU AI Act: Article 6,
   Annex I, Article 14 and the timeline were read on the Commission's AI Act Service Desk and the Commission page; EUR-Lex returned
-  an empty response, so the Official Journal text of the AI Omnibus was not opened. OWASP 2026: the release date (4 August 2026)
-  comes from the project's official repository README; the category pages were read through a summarising fetch. The
+  an empty response, so the Official Journal text of the AI Omnibus was not opened. OWASP 2026: only the year (2026) and status (Published) are recorded; the exact release day is omitted because official OWASP sources were reported to differ by a day (3 versus 4 August 2026) and none was found that settles it. The category pages were read through a summarising fetch. The
   published QJE article's numbers and the MDPI 2026 survey's abstract were read through summarising extraction or an
   abstract index, not from the full text; the Nature 2025 paper's full text was behind a login. Google's 13,000x figure is
   the vendor's own estimate.
@@ -106,7 +105,7 @@ deterministic authorization and a human's confirmation. In the application these
 |---|---|---|
 | R1 | Ground answers in supplied text and cite; reject uncited or unverifiable citations | Code: schema and registry validation (`app/schemas.py`, `app/sources.py`) |
 | R2 | User text is data in the human message only; injection patterns flagged; policy engine never reads instructions | Code: `app/safety.py`, `app/prompts.py`, `app/classify.py` |
-| R3 | One shared rule (`approval_roles_for_band`) used by both the policy decision and the action gate: every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent in INR, EUR or GBP, banded per currency) also a finance approver; payment capture always both. A confirmation never replaces a role. The gate is a simulation: it trusts caller-supplied labels and verifies no identity | Code: `app/policy.py`, `app/money.py` |
+| R3 | One shared rule (`approval_roles_for_band`) used by both the policy decision and the action gate: every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent in INR, EUR or GBP, banded per currency) also a finance approver (band 4: two role approvals); payment capture and the top band (above 2,000 USD) need both roles and add the stated rule that they must be two different people (band 5: dual approval). A confirmation never replaces a role, and two ticked roles never prove two people. The gate is a simulation: it trusts caller-supplied labels and verifies no identity | Code: `app/policy.py`, `app/money.py` |
 | R4 | Redact emails, phones, cards and ID numbers and scrub secret-like strings before any model call; no free text in logs | Code: `app/safety.py::redact_pii`, `SecretScrubFilter` |
 | R5 | Fraud blocking limited to human-approval level | Code: policy ceiling |
 | R6 | Show the basis and sources for every claim; label model-prompt-only controls as weak | Process and UI |
@@ -319,7 +318,7 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 | OWASP LLM Top 10 | 2025 edition ids | 2026 edition ids (LLM03 Excessive Agency, LLM10 Improper Output Handling, LLM08 Hidden Context Exposure ...) | OWASP 2026 pages |
 | EU AI Act | One undifferentiated "high-risk" statement; Article 6 unread | Article 6(1) (Annex I and third-party conformity assessment) vs 6(2) (Annex III, with the 6(3) derogation); Annex III 2 Dec 2027, Annex I 2 Aug 2028, GPAI 2 Aug 2025; not every medical AI is high-risk | Commission page, AI Act Service Desk consolidated text (EUR-Lex returned no content) |
 | India DPDP | Secondary-source summary; the Gazette recorded as "unreadable" | Exact commencement language from G.S.R. 843(E) (Act) and 846(E) (Rules), plus the PIB explainer; the 13-versus-14 November publication-date difference stated, not resolved | Gazette PDFs downloaded and read (English text), PIB PDF |
-| OWASP LLM Top 10 2026 | Release date not stated | Released 4 August 2026, status Published | The project's official GitHub repository README |
+| OWASP LLM Top 10 2026 | Release date not stated | Version 2026, status Published; exact release day omitted (3 versus 4 August reported by different OWASP surfaces, unresolved) | The project's official GitHub repository README; the resource page could not be re-fetched (404) |
 | Quantum Echoes | Vendor claim and Nature paper merged; implied a molecular speedup | Nature paper, vendor blog and NMR preprint are separate; no molecular speedup claimed | Crossref, OpenAlex abstract, arXiv, Google posts |
 | QML review | Preprint | Peer-reviewed Rep. Prog. Phys. 87, 116402; plus the Nov 2026 survey | Crossref, IOP page, OpenAlex abstract |
 | Greshake et al. | arXiv only | ACM AISec '23 pp. 79-90, DOI 10.1145/3605764.3623985 | Crossref |

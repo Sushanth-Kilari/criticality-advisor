@@ -26,9 +26,9 @@ jobs:
       matrix:
         python-version: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -51,7 +51,10 @@ jobs:
       - name: Python syntax check (byte-compile everything)
         run: python -m compileall -q app tests evals scripts
 
-      - uses: actions/setup-node@v4
+      # Node 24 action runtimes (checkout v5, setup-python v6, setup-node v5) replace the deprecated Node 20 ones. Their only breaking
+      # changes are the Node 24 runtime (needs a runner >= 2.327.1, which GitHub-hosted ubuntu-latest provides) and setup-node's automatic
+      # package-manager caching, which does nothing here because the repository has no package.json.
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
 
@@ -74,8 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: pip-audit on the locked runtime dependencies

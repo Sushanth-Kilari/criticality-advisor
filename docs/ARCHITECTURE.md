@@ -52,6 +52,19 @@ cannot drift apart (they did before: a refund of 25 USD or less needed only a ge
 support lead). A generic `user_confirmed` is a separate requirement and never substitutes for a role. `tests/test_core.py` checks every
 financial band and every catalogue scenario: the gate is never looser than the policy.
 
+What the financial bands require (amounts in USD; other currencies use their own thresholds, see below):
+
+| Financial band | Amount (USD) | Roles required (plus the human confirmation) | Stated people rule | `dual_approval_required` |
+|---|---|---|---|---|
+| 1 to 3 | up to 500 | `support_lead` | none | false |
+| 4 | above 500 up to 2,000 | `support_lead` and `finance_approver`: **two role approvals** | none stated | false |
+| 5 | above 2,000, and every `capture_payment` whatever the amount | the same two roles | the two approvers must be **two different people** | true |
+
+The required roles are identical at bands 4 and 5; what band 5 adds is the stated separation-of-duties rule. In this simulation **neither rule is
+verifiable**: roles are caller-supplied labels, so two ticked roles are never evidence of two people (one person can tick both), and the responses,
+UI and reasons say so (`TWO_ROLE_NOTE` for band 4, `DUAL_APPROVAL_NOTE` for band 5). Band 4 does not claim a distinct-person rule because the code
+does not state one; a production system should enforce separation of duties for any two-role approval.
+
 Currency: amounts keep their currency (`money.py`). INR, EUR and GBP use their own band thresholds; a missing or unsupported currency uses the
 strictest thresholds and says so. The thresholds are planning values, not exchange rates. The gate's `amount_usd` field is explicitly USD-only.
 
@@ -98,6 +111,9 @@ stops at the limit (so buffering is bounded by 64 KB plus one chunk), returns 41
 unchanged as one `http.request` message. A client that disconnects mid-body never reaches the route. An earlier design relied on `FastAPI(max_body_size=...)`, which only counts bytes
 a handler reads, and a declared-length check, which only reads a header; a chunked oversized body sent to the body-less `POST /api/quantum` therefore ran the handler and spent model
 calls. `max_body_size` is kept as a second layer. Limitation: a body up to the limit is buffered in memory per request, which is small by design.
+**The limit bounds size, not time:** because the middleware waits for the whole body before dispatch, a slow or stalled client holds its connection open until the server ends it,
+and neither the middleware nor Uvicorn has a header- or body-read timeout. A public deployment needs reverse-proxy or server protections (header and body read timeouts, connection
+limits, request buffering); they are not implemented in this repository, so the demo is not production-hardened. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Key decisions and trade-offs
 

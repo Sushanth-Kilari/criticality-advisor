@@ -91,7 +91,7 @@ function ladder(proposed, ceiling) {
 }
 
 function policyCard(p, notes) {
-  const roles = p.approval_roles.length ? ` (${p.approval_roles.map(label).join(", ")}${p.dual_approval_required ? "; dual approval" : ""})` : "";
+  const roles = p.approval_roles.length ? ` (${p.approval_roles.map(label).join(", ")}${p.dual_approval_required ? "; dual approval: two different people" : p.approval_roles.length > 1 ? "; two role approvals" : ""})` : "";
   return h("div", { class: "card" },
     h("h3", { style: "margin-top:0" }, "Safety decision ", chip("computed by code, not by the model", "info")),
     h("div", {}, critChip(p.criticality), p.clinical_tier !== "not_clinical" ? chip(`Clinical tier: ${label(p.clinical_tier)}`, "info") : null,
@@ -296,7 +296,8 @@ function buildEnginePanel(root) {
         user_confirmed: confirm.checked, approvals: roleBoxes.filter((x) => x.box.checked).map((x) => x.r) });
       gateOut.replaceChildren(h("div", { class: `notice ${d.allowed ? "" : d.decision === "deny" ? "danger" : "warn"}` },
         h("b", {}, `${d.allowed ? "Allowed" : d.decision === "deny" ? "Denied" : "Blocked until approved"}: ${label(d.action)}`), h("p", {}, d.reason),
-        d.dual_approval_required ? h("div", { class: "notice warn" }, h("b", {}, "Dual approval required: two different people."), " This simulation cannot verify that the ticked roles are different people: they are labels, not identities. A production system needs authenticated approvers and a separation-of-duties check.") : null,
+        d.dual_approval_required ? h("div", { class: "notice warn" }, h("b", {}, "Dual approval required: two different people."), " This simulation cannot verify that the ticked roles are different people: they are labels, not identities. A production system needs authenticated approvers and a separation-of-duties check.")
+          : d.required.filter((r) => r !== "user_confirmed").length > 1 ? h("div", { class: "notice warn" }, h("b", {}, "Two role approvals required."), " These are two role labels, not two verified people: this simulation cannot tell who holds either role or whether one person claims both. The explicit two-different-people rule applies only at financial band 5.") : null,
         d.required.length ? h("p", {}, "Required: ", d.required.map(label).join(", "), d.financial_band ? ` (financial band ${d.financial_band})` : "") : null,
         d.missing.length ? h("p", {}, "Missing: ", d.missing.map(label).join(", ")) : null,
         d.ignored_approvals.length ? h("p", {}, "Ignored (does not apply here): ", d.ignored_approvals.map(label).join(", ")) : null,
@@ -310,7 +311,7 @@ function buildEnginePanel(root) {
     h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Consequence score by scenario"), h("div", { class: "matrix" }, rows)),
     h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Action gate: the model proposes, code decides"),
       h("div", { class: "notice warn" }, h("b", {}, "Simulation."), " The ticked boxes below are labels you supply; nothing verifies who you are and nothing is executed. A real system would need authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution."),
-      h("p", { class: "lead" }, "Try an action. Every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent) a finance approver as well; capturing a payment always needs both. A confirmation never replaces a required role, and a role that does not apply (for example a clinician approving a refund) is ignored. In the medical module, diagnosing, prescribing, choosing treatment and final triage are denied whatever is ticked."),
+      h("p", { class: "lead" }, "Try an action. Every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent) a finance approver as well, which makes two role approvals; capturing a payment, and any amount in the top financial band, always needs both roles and adds the rule that they must be two different people. Ticking two roles never proves two people approved. A confirmation never replaces a required role, and a role that does not apply (for example a clinician approving a refund) is ignored. In the medical module, diagnosing, prescribing, choosing treatment and final triage are denied whatever is ticked."),
       h("div", { class: "grid2" }, h("div", {}, h("label", { for: "gate-domain" }, "Domain"), domainSel, h("label", { for: "gate-action" }, "Proposed action"), actionSel, h("label", { for: "gate-amount" }, "Amount (USD only, for money actions)"), amount),
         h("div", {}, h("label", {}, "Claimed confirmation and approvals (unverified labels)"), h("label", { style: "font-weight:400" }, confirm, " Human confirmed (customer, operator or staff)"),
           roleBoxes.map((x) => h("label", { style: "font-weight:400" }, x.box, ` Claimed approval: ${label(x.r)}`)))),
