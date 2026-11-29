@@ -1,5 +1,6 @@
 -r requirements.txt
 pytest>=9.2,<10
+pytest-asyncio>=1.0
 httpx>=0.29,<1                      # FastAPI TestClient
 pip-audit>=2.7                      # dependency vulnerability scan
 pypdf>=7                            # not needed to run; used only for local research notes

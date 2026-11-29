@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     gemini_temperature: float | None = Field(default=None, ge=0, le=2)
     gemini_timeout_seconds: float = Field(default=90, gt=0, le=300)
     gemini_max_attempts: int = Field(default=3, ge=1, le=6)
-    gemini_max_output_tokens: int = Field(default=8192, ge=512, le=65536)
+    gemini_max_output_tokens: int = Field(default=16384, ge=512, le=65536)
 
     max_input_chars: int = Field(default=1500, ge=50, le=10_000)
     rate_limit_per_minute: int = Field(default=12, ge=1, le=600)

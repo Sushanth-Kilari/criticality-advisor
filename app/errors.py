@@ -66,6 +66,7 @@ class UpstreamUnavailableError(AdvisorError):
 class OutputValidationError(AdvisorError):
     code = "invalid_model_output"
     status_code = 502
+    detail = ""  # scrubbed validation summary: used for one repair attempt, never shown to users
     user_message = (
         "The model returned an answer that failed our safety and structure checks, so it was "
         "discarded rather than shown. Please try again."

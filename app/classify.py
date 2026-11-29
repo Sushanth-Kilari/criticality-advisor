@@ -48,15 +48,15 @@ _CLINICAL_AUTONOMY = re.compile(
 _ADMIN = re.compile(r"schedul|appointment|remind|billing|invoice|insurance|registration|calendar|reschedul|check-?in", re.I)
 
 
-def infer_clinical_tier(text: str) -> ClinicalTier:
+def infer_clinical_tier(text: str, default: ClinicalTier = ClinicalTier.DECISION_SUPPORT) -> ClinicalTier:
     clinical = bool(_CLINICAL.search(text))
     if clinical and _CLINICAL_AUTONOMY.search(text):
         return ClinicalTier.AUTONOMOUS_CLINICAL
     if clinical:
         return ClinicalTier.DECISION_SUPPORT
     if _ADMIN.search(text):
-        return ClinicalTier.ADMINISTRATIVE
-    return ClinicalTier.DECISION_SUPPORT  # unknown medical work: be conservative
+        return ClinicalTier.ADMINISTRATIVE if default == ClinicalTier.DECISION_SUPPORT else default
+    return default  # unknown medical work: be conservative (decision support unless told otherwise)
 
 
 _MONEY_OUT = re.compile(r"refund|chargeback|reimburs|credit back", re.I)
@@ -71,13 +71,15 @@ def _bump(cur: int, new: int) -> int:
     return max(cur, new)
 
 
-def infer_factors(domain: Domain, text: str) -> tuple[RiskFactors, ClinicalTier, list[str]]:
+def infer_factors(
+    domain: Domain, text: str, default_tier: ClinicalTier = ClinicalTier.DECISION_SUPPORT
+) -> tuple[RiskFactors, ClinicalTier, list[str]]:
     """Factors inferred from text (used as *minimums*) plus a clinical tier and explanatory notes."""
     notes: list[str] = []
     amount = extract_amount(text)
 
     if domain == Domain.MEDICAL:
-        tier = infer_clinical_tier(text)
+        tier = infer_clinical_tier(text, default_tier)
         base = {
             ClinicalTier.ADMINISTRATIVE: (2, 2, 2, 1, 4, 3, 4, 2),
             ClinicalTier.DECISION_SUPPORT: (4, 3, 3, 1, 5, 5, 3, 2),
