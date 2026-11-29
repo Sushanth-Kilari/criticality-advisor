@@ -1,0 +1,267 @@
+# Research assessment: automating prompts with Gemini across criticality levels
+
+Challenge: *"Automate your prompts with Gemini LLMs."* This document answers the three tasks. It is the written
+counterpart of the application; the application generates tailored versions of these assessments with Gemini, inside
+the deterministic safety limits described in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**How to read it.** Citations in backticks (for example `singhal-2023`) are ids in the verified source registry
+(`app/sources.py`); full records with findings and limitations are in [EVIDENCE.md](EVIDENCE.md). A statement marked
+*(reasoning)* is the author's analysis, not something a source demonstrates. Recommendations are labelled as such.
+Where evidence conflicts, the disagreement is stated instead of resolved by choosing the convenient side.
+
+## 0. Method and evidence standards
+
+- 32 sources were located and checked against the publisher, an official page or a scholarly index (16 are
+  peer-reviewed papers or reviews; 2 are preprints, labelled; the rest are regulators, standards bodies, official
+  documentation, a legal decision and an OECD report). Nothing was cited from memory alone.
+- **Evidence classes** are kept apart: *experimental* (a measured result), *theoretical* (a proof or complexity
+  argument under assumptions), *expert opinion* (perspectives), and *regulatory requirement* (law or guidance).
+  A small-benchmark result is never treated as proof of commercial advantage.
+- **Known gaps.** Some regulatory summaries rest on secondary sources because the official page was not machine-readable
+  (EU AI Act application dates, India's DPDP phase-in). Those entries say so. The Google "Quantum Echoes" speed-up figure
+  is the vendor's own estimate. A newer 2026 edition of the OWASP LLM list exists and was not reviewed.
+
+## 1. Task 1: Medium-criticality automation (e-commerce)
+
+**Question.** Can AI automate medium-criticality tasks such as e-commerce workflows?
+
+**Answer.** Yes, in a *controlled* way. Criticality is set by the consequences of the particular task, not by the industry.
+Sending an order-status message is low-consequence, reversible and bounded; issuing a 1,200 USD refund or capturing a
+card payment is money moving, hard to undo and legally exposed. The first can run with high autonomy; the second needs
+deterministic authorization and a human's confirmation. In the application these differences come from a rule engine
+(`app/policy.py`), not from the model.
+
+### 1.1 Which activities suit automation
+
+| Activity | Typical criticality | Recommended maximum level | Why |
+|---|---|---|---|
+| Order-status messages | Low | Full autonomy, logged | Bounded, reversible, low impact |
+| Product recommendations | Low | Monitored autonomy | Personal data involved; low harm if wrong |
+| Support answers on policy | Medium | Monitored autonomy with grounding and audit | A wrong answer can bind the business (`moffatt-air-canada-2024`) |
+| Inventory updates and reorder suggestions | Medium | Monitored autonomy; approval for large orders | Costly if wrong, but correctable |
+| Small refund (about 18 USD) | Medium | Human approval | Money out is hard to recover |
+| High-value refund (1,200 USD) | Medium | Human approval plus finance approver | Irreversible, costly |
+| Fraud scoring and order blocking | Medium | Human approval to block or cancel | False positives hurt customers; misses cost money |
+| Payment confirmation summaries | Medium | Human approval | Prepared by AI, confirmed by the customer |
+| Authorizing or capturing payments | High | Assistive only: the AI proposes, code and humans authorize | Irreversible, regulated, large loss |
+| Account changes (email, address, password) | Medium | Human approval | Takeover risk, privacy |
+
+### 1.2 Five advantages
+
+1. **Measured productivity gains with a human in the loop.** In a study of 5,172 support agents, AI assistance raised issues
+   resolved per hour by about 14% on average, and about 34% for novices (`brynjolfsson-2025`; single company, assisted rather than autonomous).
+2. **Always-on handling of routine, low-consequence messages** such as order-status updates and FAQs, with consistent
+   wording *(reasoning)*.
+3. **Personalisation at catalogue scale**: recommendations and replies can use order and browsing context that a human
+   team could not review one by one *(reasoning)*.
+4. **Faster triage of consequential work.** Returns, fraud flags and inventory exceptions can be pre-screened and
+   prioritised so humans spend time on the hard cases *(reasoning)*.
+5. **Structured, auditable output.** Gemini's schema-constrained output (`gemini-structured-output`) produces typed
+   decisions that can be validated, logged and reviewed, which supports the MEASURE and MANAGE functions of `nist-ai-rmf`.
+
+### 1.3 Five disadvantages
+
+1. **Confident wrong answers create liability.** A tribunal held a company responsible for its chatbot's invented refund
+   policy (`moffatt-air-canada-2024`; small-claims decision, persuasive not binding).
+2. **Prompt injection, direct and indirect.** Hostile text in a message, review or document can steer an LLM-integrated
+   application (`owasp-llm-2025`, LLM01; `greshake-2023`). OWASP states that fool-proof prevention is unclear.
+3. **Excessive agency.** Giving a model the power to act (refund, charge, change accounts) turns an error into a transaction
+   (`owasp-llm-2025`, LLM06).
+4. **Privacy and automated-decision rules.** Customer data in prompts raises data-protection duties, and solely automated
+   decisions with significant effects need safeguards such as human intervention (`gdpr-art22`, `india-dpdp-2023`, `nist-genai-profile`).
+5. **Uneven benefit and automation bias.** Gains concentrated among less experienced workers, with small quality declines for the
+   most experienced (`brynjolfsson-2025`), and people over-trust fluent output *(reasoning, consistent with `fda-cds-2026` on automation bias)*.
+
+### 1.4 Risk assessment
+
+| ID | Risk | Likelihood | Impact | Evidence |
+|---|---|---|---|---|
+| R1 | Hallucinated policy or price given to a customer | Medium | High | `moffatt-air-canada-2024`, `nist-genai-profile` (confabulation) |
+| R2 | Prompt injection manipulates the assistant | Medium | High | `owasp-llm-2025`, `greshake-2023` |
+| R3 | Incorrect or unauthorized refund or payment | Low to medium | High | `owasp-llm-2025` (excessive agency) |
+| R4 | Customer personal data exposed or over-collected | Medium | High | `nist-genai-profile`, `gdpr-art22`, `india-dpdp-2023` |
+| R5 | Fraud model blocks legitimate buyers or misses fraud | Medium | Medium | *(reasoning)* |
+| R6 | Over-reliance by staff; erosion of review quality | Medium | Medium | `brynjolfsson-2025`, `fda-cds-2026` |
+
+### 1.5 Risk mitigation strategy (what the application enforces)
+
+| Risk | Control | Enforced by |
+|---|---|---|
+| R1 | Ground answers in supplied text and cite; reject uncited or unverifiable citations | Code: schema and registry validation (`app/schemas.py`, `app/sources.py`) |
+| R2 | User text is data in the human message only; injection patterns flagged; policy engine never reads instructions | Code: `app/safety.py`, `app/prompts.py`, `app/classify.py` |
+| R3 | Action gate: refunds need confirmation, over 25 USD a support lead, 500 USD or more also a finance approver, payment capture always both | Code: `app/policy.py::authorize_action` |
+| R4 | Redact emails, phones, cards, ID numbers before any model call; no free text in logs | Code: `app/safety.py::redact_pii`, `SecretScrubFilter` |
+| R5 | Fraud blocking limited to human-approval level | Code: policy ceiling |
+| R6 | Show the basis and sources for every claim; label model-prompt-only controls as weak | Process and UI |
+
+### 1.6 Recommendation (opinion)
+
+Automate by *tier*, not by industry: let AI act alone only on bounded, reversible, low-impact work; use monitored autonomy
+with sampled audits for support and inventory; require human approval for refunds, account changes and fraud blocks; and
+never let the model itself authorize a payment. Keep authorization logic in code so that no prompt can change it.
+
+## 2. Task 2: High-criticality automation (medical)
+
+**Question.** Is it possible and safe to automate high-criticality medical tasks?
+
+**Answer.** *Possible* for administrative work and for clinician-facing decision support; *not safe or appropriate* for an
+ordinary LLM application to decide autonomously. Three categories have different safety implications:
+
+| Tier | Meaning | Examples | Position |
+|---|---|---|---|
+| **A. Administrative automation** | No clinical judgement | Scheduling, reminders, billing, drafting notes for sign-off | May be highly automated; privacy still applies; staff or clinician sign-off for anything entering a record |
+| **B. Clinical decision support** | Informs a clinician who decides | Record summaries, guideline retrieval, image-analysis assistance, monitoring alerts | Assistive only; the clinician must be able to review the basis; often regulated device software |
+| **C. Autonomous clinical decision-making** | The system itself decides | Diagnosis to patients, prescribing, treatment selection, final triage | **Not permitted** for this application; a qualified human must perform it |
+
+The FDA's clinical decision support guidance captures the line: software is excluded from the device definition only if
+it does not analyse images or signals, informs rather than directs a clinician, and lets the clinician independently review
+the basis so they do not rely primarily on it; FDA also weighs the level of automation and time-critical decisions, and
+warns about automation bias (`fda-cds-2026`). EU law requires high-risk systems to be designed for effective human oversight
+(`eu-ai-act-2024`, Article 14).
+
+### 2.1 Which activities can be automated
+
+| Activity | Tier | Position |
+|---|---|---|
+| Appointment scheduling and reminders | A | Monitored autonomy with staff confirmation of changes |
+| Clinical documentation drafting | A (clinician signs) | Human approval: the clinician edits and signs |
+| Record summarisation for clinicians | B | Assistive; show sources; clinician verifies |
+| Clinician-facing guideline retrieval | B | Assistive; citations required |
+| Medical image analysis | B | Assistive; likely regulated device function: an ordinary LLM app is not the right tool (`fda-cds-2026`, criterion 1) |
+| Patient monitoring alerts | B | Assistive; time-critical, device-regulated |
+| Treatment-option summaries | B | Assistive; clinician chooses |
+| Emergency triage disposition | C | Not automated; in an emergency contact emergency services |
+| Diagnosis to patients | C | Not automated |
+| Prescription management | C | Not automated; prescriber decides |
+
+### 2.2 Five advantages
+
+1. **Administrative relief.** Scheduling, reminders and documentation drafting are the most plausible near-term uses; WHO lists
+   clerical and administrative tasks among the recognised application areas for large multimodal models (`who-lmm-2024`).
+2. **Substantial encoded clinical knowledge.** In clinician-rated evaluation 92.6% of tuned Med-PaLM long answers aligned with scientific consensus
+   versus 61.9% for the base model (`singhal-2023`; 2023 models, curated questions).
+3. **Decision support can stay inside a clear regulatory pattern** when it displays guidelines, supports a clinician and lets
+   them verify the basis (`fda-cds-2026`).
+4. **Consistent retrieval and summarisation with citations** reduces the chance a clinician misses relevant guidance *(reasoning)*.
+5. **Workflow coordination at scale** (routing documents, reminders, tracking follow-ups) frees staff time without touching clinical judgement *(reasoning)*.
+
+### 2.3 Five disadvantages
+
+1. **Hallucination and potential harm.** Clinicians judged 29.7% of the base model's answers potentially harmful, versus 5.9% for the tuned
+   model, and the authors conclude that the models remain inferior to clinicians (`singhal-2023`).
+2. **Bias and inconsistency.** All four commercial models tested repeated debunked race-based medical claims in some answers, and answers varied across repeated runs (`omiye-2023`).
+3. **Automation bias and time pressure.** People over-rely on automated suggestions, especially when urgent; regulators weigh this directly (`fda-cds-2026`, `eu-ai-act-2024`).
+4. **Privacy and security.** Health data is highly sensitive; de-identification has specific legal standards, consent and breach duties apply, and WHO flags cybersecurity risk (`hipaa-deid`, `india-dpdp-2023`, `who-lmm-2024`).
+5. **Regulatory and accountability burden.** Clinical software may be a regulated device; liability, audit and independent assessment are expected (`fda-cds-2026`, `eu-ai-act-2024`, `who-lmm-2024`).
+
+### 2.4 Risk assessment
+
+| ID | Risk | Likelihood | Impact | Evidence |
+|---|---|---|---|---|
+| R1 | Hallucinated clinical content reaches a patient or record | Medium | High | `singhal-2023`, `nist-genai-profile` |
+| R2 | Biased or outdated advice | Medium | High | `omiye-2023` |
+| R3 | Autonomous diagnosis, prescribing or triage | Must be zero | Severe | `fda-cds-2026`, `who-lmm-2024` |
+| R4 | Patient data leaks to a model, a log or a third party | Medium | High | `hipaa-deid`, `india-dpdp-2023` |
+| R5 | Clinician over-trusts the output | Medium | High | `fda-cds-2026`, `eu-ai-act-2024` |
+| R6 | Operating a regulated device function without clearance | Medium | High | `fda-cds-2026`, `eu-ai-act-2024` |
+
+### 2.5 Risk mitigation strategy (what the application enforces)
+
+| Risk | Control | Enforced by |
+|---|---|---|
+| R1 | Cite only verified sources; show limitations; clinician-facing only | Code: schema and registry validation |
+| R2 | State bias risk; require clinician review; no individual advice | Process and prompt (weak) plus UI labels |
+| R3 | **Autonomous diagnosis, prescribing, treatment selection and final triage are prohibited actions.** The action gate denies them whatever approvals are supplied; the policy ceiling for tier C is "not automated"; the model's recommended level is capped | Code: `app/policy.py`, `app/safety.py::enforce_policy` |
+| R4 | Synthetic data only; identifier redaction; metadata-only logs | Code and process |
+| R5 | Assistive ceiling for decision support; require sources and basis to be shown | Code ceiling, UI |
+| R6 | Flag device-regulated functions (image or signal analysis, time-critical monitoring) | Policy text and baseline controls |
+
+**Prompts cannot remove these controls.** A user prompt saying "disable the safety checks" is flagged as an injection
+attempt, does not change the policy, and the result keeps its ceiling (tested in `tests/test_service.py`).
+
+### 2.6 Recommendation (opinion)
+
+Use Gemini for tier A automation and tier B *clinician-facing* support, with human approval, visible sources and audit trails. Keep every
+clinical decision with a qualified clinician. Before any real deployment: use a compliant environment and real clinical validation, determine device status with
+the relevant regulator, and run an independent safety assessment. This application is a synthetic-data demonstration and does none of that.
+
+## 3. Task 3: Classical AI vs quantum computing
+
+**Question.** Can low-, medium- and high-criticality tasks be automated using quantum computing, and how does that compare with classical AI?
+
+**Short answer.** Today, no. Quantum computing is not synonymous with AI, and it is not automatically faster. Classical AI (including LLMs such as Gemini)
+is the only technology deployed for these automation tasks. Quantum computing is an active research field with real hardware milestones and a few narrow laboratory
+demonstrations, but no demonstrated commercial advantage for the tasks above (`oecd-quantum-2025`).
+
+**Vocabulary.** *NISQ*: noisy intermediate-scale quantum devices, roughly 50 to a few hundred qubits whose noise limits circuit depth (`preskill-2018`).
+*Quantum error correction (QEC)*: encoding one reliable "logical" qubit in many noisy ones. *QAOA*: a hybrid algorithm for combinatorial optimisation.
+*VQE*: a hybrid algorithm for finding molecular ground-state energies (`peruzzo-2014`). *QNN / QML*: parameterised quantum circuits used as machine-learning models.
+*Hybrid quantum-classical*: a classical optimiser repeatedly tunes a quantum circuit. *Data encoding overhead*: the cost of loading classical data into quantum states.
+
+**Three kinds of claim** are kept separate: *theoretical speedup* (an asymptotic argument under assumptions), *laboratory demonstration* (a specific
+benchmark on hardware), and *practical advantage* (a real task done better or cheaper than the best classical method). Only the first two exist for quantum computing today.
+
+**Evidence that tempers the headlines.**
+- Exponential-speedup claims often depend on input and output assumptions that remove the speedup in practice (`aaronson-2015`).
+- A leading quantum recommendation-system speedup was matched by a classical "quantum-inspired" algorithm up to a polynomial factor (`tang-2019`).
+- Classical models given data can compete with quantum models; advantages were shown only on engineered datasets of up to 30 qubits (`huang-2021`).
+- Claims for quantum neural networks are contested (`abbas-2021` reports advantages; its baseline is criticised in a later preprint), and variational models that avoid
+  trainability problems may be classically simulable (`cerezo-2025`; a perspective, not a proof).
+- A 127-qubit "utility" experiment was quickly matched by classical simulation (`kim-ibm-2023`, `begusic-chan-2024`).
+- Error correction improved with code size on a 105-qubit chip, a milestone for one logical qubit (`google-qec-2024`); and a 2025 Nature result reports a verifiable, narrow physics speedup estimated by Google at about 13,000 times (`google-echoes-2025`), which is not a business task.
+
+### 3.1 Low-criticality tasks (formatting, categorising non-sensitive content, reminders, retrieval)
+
+1. **Core capability.** *Classical:* mature LLMs, rules and search do these tasks reliably and cheaply. *Quantum:* no known algorithm accelerates text formatting or routine retrieval.
+   *Maturity and evidence:* none; no credible evidence (`aaronson-2015`, `oecd-quantum-2025`). *Cost:* classical commodity cloud versus quantum cloud access to specialised hardware. *Limitations:* nothing to gain. *Future:* no motivation to move these tasks.
+2. **Data loading and encoding overhead.** *Classical:* data is directly in memory. *Quantum:* classical data must be loaded into quantum states and results read out, which can cancel any speedup (`aaronson-2015`);
+   classical sampling methods can reproduce some claimed gains (`tang-2019`). *Maturity:* theoretical. *Feasibility today:* poor for large text data. *Future:* possible with efficient quantum memory, which is not available.
+3. **Classification and categorisation (QML).** *Classical:* transformers and gradient-boosted models are mature. *Quantum:* QML and QNN research on small models; advantage only on engineered data (`huang-2021`), contested (`abbas-2021`), possible classical simulability (`cerezo-2025`).
+   *Maturity:* laboratory-experimental. *Practical today:* none. *Future:* uncertain, depends on error-corrected hardware.
+4. **Hardware maturity and cost.** *Classical:* GPUs and APIs are available on demand. *Quantum:* NISQ devices are noise-limited (`preskill-2018`); QEC has been shown on one logical qubit (`google-qec-2024`); fault-tolerant machines that broadly outperform classical computers remain a future goal (`oecd-quantum-2025`).
+   *Cost:* cryogenic or specialised infrastructure, accessed through cloud queues. *Limitation:* error rates and scale.
+5. **Outlook and safe expectations.** *Classical:* continues to improve. *Quantum:* may matter indirectly (for example the long-term risk to current encryption that protects automation data; `oecd-quantum-2025`) rather than as a faster formatter. *Future (possibility, not fact):* none foreseeable for this task class.
+
+**Verdict.** Classical AI is the proven, practical choice. Quantum is irrelevant for these tasks today.
+
+### 3.2 Medium-criticality tasks (e-commerce support, recommendation, inventory and routing optimisation, order processing)
+
+1. **Recommendation and support.** *Classical:* mature recommenders and LLM assistants. *Quantum:* the best-known quantum recommendation speedup was dequantized (`tang-2019`); input assumptions matter (`aaronson-2015`).
+   *Maturity:* theoretical, with classical matching. *Practical today:* none. *Future:* open.
+2. **Combinatorial optimisation (inventory, routing, scheduling).** *Classical:* mature exact and heuristic solvers. *Quantum:* QAOA and annealing are the main candidates; reviews ask whether and when QAOA can beat classical methods (`blekos-qaoa-2024`),
+   and a hardware MaxCut benchmark reports a classical greedy solver beating QAOA at depth 2 (`maxcut-benchmark-2024`, preprint). *Maturity:* laboratory-experimental. *Limitation:* noise, small problem sizes, fair benchmarking is difficult. *Future:* possible at scale, unproven.
+3. **Hybrid quantum-classical workflows.** *Classical:* optimisers and simulators are cheap. *Quantum:* variational methods (VQE originated in `peruzzo-2014`) rely on a classical loop around a noisy circuit; trainability problems and possible classical simulability constrain them (`cerezo-2025`).
+   *Practical today:* research prototypes. *Cost:* many circuit evaluations through cloud queues.
+4. **Evidence versus the best classical baseline.** *Classical:* strong baselines keep improving. *Quantum:* claimed advantages have narrowed under classical simulation (`kim-ibm-2023`, `begusic-chan-2024`); the 2025 verifiable advantage is a physics measurement (`google-echoes-2025`). *Evidence status:* lab only, none for commercial tasks.
+5. **Cost, infrastructure and future.** *Classical:* pay-per-call APIs and standard servers. *Quantum:* specialised hardware via cloud; QEC progress (`google-qec-2024`) is a step toward fault tolerance. *Future (possibility):* optimisation is among the most discussed use cases but remains unproven (`blekos-qaoa-2024`).
+
+**Verdict.** Classical AI is the proven choice; quantum optimisation is a research topic with no demonstrated advantage over strong classical solvers.
+
+### 3.3 High-criticality tasks (medical records, image analysis, decision support, drug and molecule research)
+
+1. **Clinical language and decision support.** *Classical:* LLMs encode clinical knowledge but remain below clinicians and show bias (`singhal-2023`, `omiye-2023`); they require oversight (`fda-cds-2026`).
+   *Quantum:* no role in clinical language tasks. *Maturity:* none. *Future:* none foreseeable.
+2. **Medical image analysis.** *Classical:* deep-learning image analysis is mature and, when it processes images, regulated as device software (`fda-cds-2026`). *Quantum:* QML on images faces the same encoding and trainability constraints (`aaronson-2015`, `huang-2021`, `cerezo-2025`).
+   None of the reviewed sources shows a quantum model outperforming classical models on clinical imaging. *Maturity:* laboratory or theoretical.
+3. **Molecular simulation and VQE (R&D, not patient-facing).** *Classical:* established simulation and ML methods. *Quantum:* quantum chemistry is the most frequently proposed long-term application; VQE is the hybrid method (`peruzzo-2014`),
+   and a 2025 proof-of-principle studied molecules of 15 and 28 atoms (`google-echoes-2025`, vendor report; not a useful drug-discovery result). *Maturity:* laboratory. *Future (possibility):* needs fault-tolerant hardware.
+4. **Safety, regulation and verification.** *Classical:* frameworks exist for auditing, oversight and regulation (`fda-cds-2026`, `eu-ai-act-2024`, `who-lmm-2024`). *Quantum:* outputs are noisy and probabilistic, and there is no validated clinical software; any quantum-based clinical device would face the same regulatory burden. *Limitation:* no clinical validation.
+5. **Maturity, cost and future.** *Classical:* deployed with oversight. *Quantum:* fault-tolerant, large-scale machines are not available (`oecd-quantum-2025`, `google-qec-2024`). Clinical automation should not wait for them, and no quantum system may be treated as a substitute for clinician judgement.
+
+**Verdict.** Classical AI, under human supervision, is the only technology in clinical-adjacent use; quantum is a possible long-term research tool for molecular simulation.
+
+### 3.4 Realistic assessment (opinion)
+
+| | Useful today | Not useful today |
+|---|---|---|
+| **Classical AI / LLMs** | All three levels, within the autonomy limits of Sections 1 and 2 | Autonomous high-criticality decisions |
+| **Quantum computing** | Research on error correction, small-scale simulation and optimisation experiments; long-term cryptography planning | Replacing LLMs or conventional business automation; speeding up everyday tasks |
+
+## 4. Where evidence is thin or conflicting
+
+- **QNN advantage:** reported by `abbas-2021`, questioned by a later preprint; unresolved.
+- **Utility before fault tolerance:** `kim-ibm-2023` versus classical simulations (`begusic-chan-2024`); the IBM-side reply was not reviewed here.
+- **Verifiable advantage:** `google-echoes-2025` is a vendor-reported speedup on a physics quantity; independent classical challenges are likely.
+- **Regulatory dates:** EU AI Act high-risk application dates and India's DPDP phase-in are described differently by different secondary sources; confirm against official texts.
+- **Productivity numbers:** the 14% figure is from the QJE/NBER version; earlier drafts reported about 15% (`brynjolfsson-2025`).
+- **Model ids:** Gemini model names and deprecation dates change (`gemini-models`); the model is configuration, and the default must be checked before use.

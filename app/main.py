@@ -76,8 +76,8 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     _configure_logging(settings)
     service = AdvisorService(gateway or GeminiGateway(settings), settings)
     limiter = RateLimiter(settings.rate_limit_per_minute)
-    app = FastAPI(title="Criticality-Aware AI Automation Advisor", version=VERSION, docs_url="/api/docs", redoc_url=None,
-                  openapi_url="/api/openapi.json")
+    # Interactive docs are disabled: Swagger UI loads scripts from a CDN, which the strict CSP (and a small attack surface) forbids.
+    app = FastAPI(title="Criticality-Aware AI Automation Advisor", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
     def limited(cost: int):
         def dep(request: Request) -> None:

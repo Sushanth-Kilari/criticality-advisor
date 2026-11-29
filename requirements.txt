@@ -6,3 +6,4 @@ uvicorn>=0.55,<1
 pydantic>=2.14,<3
 pydantic-settings>=2.16,<3
 tenacity>=9.1,<10                   # bounded retries with exponential backoff + jitter
+httpx>=0.29,<1                      # imported directly to recognise timeout/connection errors
