@@ -77,6 +77,7 @@ citation checks are code.
 
 ## Known limitations
 
+- The action gate (`/api/actions/authorize`) is a simulation that trusts the `approvals` and `user_confirmed` fields supplied by the caller. A real deployment must bind approvals to authenticated identities and execute actions only server-side after verifying them.
 - Rate limiting and the cache are in-process; use a shared store behind multiple workers or a reverse proxy.
 - Injection detection is pattern-based and incomplete by nature; it is a signal, not a defence. The defence is that user text cannot change the policy.
 - PII redaction is regular-expression based and will miss names and free-text identifiers.

@@ -27,7 +27,7 @@ The deterministic parts (risk engine, action gate, policy check buttons) work **
 
 ## Quick start
 
-Requires Python 3.11+ (developed and tested on 3.13) and, for the AI analysis, a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+Requires Python 3.11+ (it uses `enum.StrEnum`; developed and tested only on 3.13) and, for the AI analysis, a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```powershell
 git clone https://github.com/Sushanth-Kilari/criticality-advisor.git
@@ -133,7 +133,7 @@ limitations of the evidence, recommendations). [docs/EVIDENCE.md](docs/EVIDENCE.
 
 - **No live Gemini run was performed during development** (no key available). Prompt wording has not been tuned against real model output; use `evals.run_eval` and iterate.
   The model id default (`gemini-3.8-flash`) comes from Google's documentation as read during development; confirm it for your account.
-- All workflows are simulations. Risk scores are transparent heuristics, not calibrated probabilities; reviewers should challenge the factor values in `app/scenarios.py`.
+- All workflows are simulations. The action gate trusts the approvals and confirmations sent by the caller, as any demo must; a real deployment has to derive them from authenticated users and sign them. Risk scores are transparent heuristics, not calibrated probabilities; reviewers should challenge the factor values in `app/scenarios.py`.
 - Free-text classification is keyword-based and deliberately conservative (it can over-restrict, for example when a negated phrase mentions "diagnose").
 - Injection detection and PII redaction are pattern-based and incomplete. Rate limit and cache are in-process (single worker).
 - Citations prove a source exists and is relevant, not that every sentence faithfully summarises it. Some regulatory summaries rest on secondary sources (flagged in the registry). Quantum findings change quickly.
