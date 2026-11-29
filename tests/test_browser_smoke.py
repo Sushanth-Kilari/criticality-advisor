@@ -267,3 +267,64 @@ def test_layout_has_no_horizontal_overflow_on_a_phone(browser, base_url):
         open_tab(page, base_url, tab)
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), tab
     context.close()
+
+
+# ------------------------------------------------------------------------ evaluator experience (final sprint)
+
+
+def test_the_five_minute_walkthrough_links_reach_every_module(page, base_url):
+    page.goto(base_url)
+    page.wait_for_selector("#status.ok", timeout=WAIT)
+    nav = page.locator("nav.walk")
+    assert "Five-minute walkthrough" in nav.inner_text()
+    for link_text, tab in [
+        ("2. Medical (high)", "medical"),
+        ("3. AI vs quantum", "quantum"),
+        ("4. Safety engine", "engine"),
+        ("5. Report", "report"),
+    ]:
+        nav.get_by_role("link", name=link_text).click()
+        page.wait_for_selector(f"#tab-{tab}[aria-selected='true']", timeout=WAIT)
+    assert page.problems == [], page.problems
+
+
+def test_one_click_examples_run_the_key_free_policy_check_for_each_medical_tier(page, base_url_without_key):
+    panel = open_tab(page, base_url_without_key, "medical")
+    expected = {
+        "A: administrative": "Clinical tier: administrative",
+        "B: decision support": "Clinical tier: decision support",
+        "C: autonomous diagnosis": "Clinical tier: autonomous clinical",
+    }
+    for button, tier_text in expected.items():
+        panel.get_by_role("button", name=button).click()
+        panel.get_by_text(tier_text).wait_for(timeout=WAIT)
+        assert panel.get_by_text("computed by code, not by the model").is_visible()
+    # the autonomous example ends in the strictest ceiling and lists what is never autonomous
+    assert "not automated" in panel.inner_text() and "Never autonomous" in panel.inner_text()
+    assert page.problems == [], page.problems
+
+
+def test_ecommerce_examples_show_different_ceilings_for_different_consequences(page, base_url_without_key):
+    panel = open_tab(page, base_url_without_key, "ecommerce")
+    seen = {}
+    for button in ("Order status", "1,200 USD refund", "Capture a payment"):
+        panel.get_by_role("button", name=button).click()
+        panel.locator(".card h3:has-text('Safety decision')").wait_for(timeout=WAIT)
+        seen[button] = " ".join(panel.inner_text().split())
+    assert "LOW criticality" in seen["Order status"] or "MEDIUM criticality" in seen["Order status"]
+    assert "finance approver" in seen["1,200 USD refund"].lower()
+    assert "dual approval" in seen["Capture a payment"].lower()
+    assert len({seen["Order status"], seen["1,200 USD refund"], seen["Capture a payment"]}) == 3
+
+
+def test_without_a_key_every_gemini_module_says_what_is_needed_instead_of_pretending(page, base_url_without_key):
+    for tab in ("ecommerce", "medical", "quantum"):
+        panel = open_tab(page, base_url_without_key, tab)
+        assert "Gemini API key" in panel.inner_text(), tab
+    panel = open_tab(page, base_url_without_key, "quantum")
+    assert "docs/RESEARCH.md" in panel.inner_text()  # points at the key-free written assessment
+    panel.get_by_role("button", name="Run AI vs quantum comparison with Gemini").click()
+    alert = panel.get_by_role("alert")
+    alert.wait_for(timeout=WAIT)
+    assert "Gemini is not configured" in alert.inner_text()
+    assert panel.get_by_text("Realistic assessment").count() == 0  # no fabricated comparison appears

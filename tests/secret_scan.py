@@ -68,7 +68,13 @@ def repo_files(root: Path = ROOT) -> list[Path]:
             return sorted({f for f in files if f.is_file()})
     except (OSError, subprocess.SubprocessError):
         pass
-    return sorted(p for p in root.rglob("*") if p.is_file() and not (set(p.relative_to(root).parts) & SKIP_DIRS))
+
+    # No git (for example the project was unzipped): honour what .gitignore would. A local `.env` is the user's own, ignored file
+    # (the README tells them to create it), so it must not turn the suite red; `.env.example` stays in scope.
+    def _ignored_env(p: Path) -> bool:
+        return p.name == ".env" or (p.name.startswith(".env.") and p.name != ".env.example")
+
+    return sorted(p for p in root.rglob("*") if p.is_file() and not (set(p.relative_to(root).parts) & SKIP_DIRS) and not _ignored_env(p))
 
 
 def scan_paths(paths: list[Path], root: Path = ROOT) -> list[Finding]:

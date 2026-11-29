@@ -51,6 +51,11 @@ textarea { min-height: 84px; resize: vertical; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 button.btn { font: inherit; font-weight: 600; border-radius: 8px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--brand); background: var(--brand); color: var(--brand-ink); }
 button.btn.secondary { background: transparent; color: var(--brand); }
+button.btn.small { font-size: .84rem; padding: 5px 10px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.steps { margin: 0 0 12px; padding-left: 1.2rem; color: var(--muted); font-size: .88rem; }
+.walk { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: .84rem; margin-bottom: 4px; color: var(--muted); }
+.walk a { color: var(--brand); text-decoration: none; font-weight: 600; } .walk a:hover { text-decoration: underline; }
 button.btn:disabled { opacity: .55; cursor: progress; }
 details > summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-top: 10px; }
 .factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 18px; margin-top: 8px; }

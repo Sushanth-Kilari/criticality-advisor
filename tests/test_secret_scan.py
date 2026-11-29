@@ -41,3 +41,14 @@ def test_env_example_is_safe_and_real_env_files_are_ignored_and_absent():
     assert ".env\n" in ignored.replace("\r\n", "\n") and "!.env.example" in ignored
     tracked_or_new = {str(f.relative_to(ROOT)).replace("\\", "/") for f in repo_files()}
     assert not any(name == ".env" or (name.startswith(".env.") and name != ".env.example") for name in tracked_or_new)
+
+
+def test_a_users_own_env_file_does_not_break_the_suite_when_the_project_is_unzipped_without_git(tmp_path):
+    """The README says `copy .env.example .env`. Without a .git folder the scanner walks the directory; it must treat the
+    user's gitignored .env as the local file it is, keep scanning .env.example, and still flag key-shaped values elsewhere."""
+    (tmp_path / ".env").write_text("GEMINI_API_KEY=local-user-value\n", encoding="utf-8")
+    (tmp_path / ".env.local").write_text("X=1\n", encoding="utf-8")
+    (tmp_path / ".env.example").write_text("GEMINI_API_KEY=\n", encoding="utf-8")
+    (tmp_path / "notes.md").write_text("hello\n", encoding="utf-8")
+    names = {p.name for p in repo_files(tmp_path)}
+    assert names == {".env.example", "notes.md"}
