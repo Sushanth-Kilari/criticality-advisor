@@ -1,4 +1,7 @@
 -r requirements.txt
 pytest>=9.2,<10
 pytest-asyncio>=1.0
+httpx>=0.29,<1                      # FastAPI TestClient and the transport-exception tests (the legacy google-genai backend)
+playwright>=1.50,<2                 # browser smoke test (tests/test_browser_smoke.py); skipped when no browser is available
+ruff>=0.17,<1                       # lint + format
 pip-audit>=2.7                      # dependency vulnerability scan

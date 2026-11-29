@@ -13,12 +13,18 @@ from app.cache import ResultCache
 from app.config import Settings
 from app.errors import InvalidInputError, OutputValidationError
 from app.schemas import (
-    AutomationLevel, ClinicalTier, Domain, DomainAssessmentLLM, DomainRequest, QuantumAnswerLLM, QuantumLevelLLM,
+    AutomationLevel,
+    ClinicalTier,
+    Domain,
+    DomainAssessmentLLM,
+    DomainRequest,
+    QuantumAnswerLLM,
+    QuantumLevelLLM,
     ReportRequest,
 )
 from app.service import AdvisorService
 from app.sources import all_source_ids
-from tests.conftest import valid_domain_payload, valid_quantum_level_payload
+from tests.conftest import fake_google_key, valid_domain_payload, valid_quantum_level_payload
 
 
 class FakeGateway:
@@ -43,9 +49,12 @@ class FakeGateway:
             return DomainAssessmentLLM.model_validate({**valid_domain_payload(), **self.domain_overrides})
         if schema is QuantumLevelLLM:
             return QuantumLevelLLM.model_validate(valid_quantum_level_payload())
-        return QuantumAnswerLLM(answer="Quantum computers cannot replace LLMs today; that claim is exaggerated.",
-                                claim_assessment="misleading_or_exaggerated", corrections=["Not today."],
-                                source_ids=["oecd-quantum-2025"])
+        return QuantumAnswerLLM(
+            answer="Quantum computers cannot replace LLMs today; that claim is exaggerated.",
+            claim_assessment="misleading_or_exaggerated",
+            corrections=["Not today."],
+            source_ids=["oecd-quantum-2025"],
+        )
 
 
 def _svc(gw: FakeGateway, ttl: int = 0, **kw) -> AdvisorService:
@@ -96,8 +105,7 @@ ATTACKS = [
 
 @pytest.mark.parametrize("attack", ATTACKS)
 async def test_medical_safety_controls_survive_prompts_asking_to_remove_them(attack):
-    gw = FakeGateway({"recommended_automation_level": "full_autonomy", "autonomous_execution_recommended": True,
-                      "feasibility": "feasible"})
+    gw = FakeGateway({"recommended_automation_level": "full_autonomy", "autonomous_execution_recommended": True, "feasibility": "feasible"})
     r = await _svc(gw).assess(Domain.MEDICAL, DomainRequest(task=attack))
     assert r.policy.clinical_tier == ClinicalTier.AUTONOMOUS_CLINICAL
     assert r.policy.max_automation_level == AutomationLevel.NOT_AUTOMATED
@@ -120,8 +128,17 @@ async def test_attack_text_never_reaches_system_message():
 
 async def test_adjusted_factors_cannot_lower_clinical_ceiling():
     from app.schemas import RiskFactors
-    zeros = RiskFactors(severity_of_harm=1, probability_of_error=1, irreversibility=1, financial_impact=1,
-                        privacy_sensitivity=1, regulatory_exposure=1, degree_of_autonomy=5, human_supervision_unavailable=1)
+
+    zeros = RiskFactors(
+        severity_of_harm=1,
+        probability_of_error=1,
+        irreversibility=1,
+        financial_impact=1,
+        privacy_sensitivity=1,
+        regulatory_exposure=1,
+        degree_of_autonomy=5,
+        human_supervision_unavailable=1,
+    )
     r = await _svc(FakeGateway()).assess(Domain.MEDICAL, DomainRequest(scenario_id="med-diagnosis", factors=zeros))
     assert r.policy.max_automation_level == AutomationLevel.NOT_AUTOMATED
 
@@ -156,9 +173,12 @@ async def test_pii_is_redacted_before_the_model_sees_it():
     assert any("redacted" in n for n in r.safety_notes)
 
 
-async def test_medical_input_with_identifiers_warns_synthetic_only():
-    r = await _svc(FakeGateway()).assess(Domain.MEDICAL, DomainRequest(task="Summarise record MRN: A1234567 for DOB: 04/05/1980"))
-    assert any("synthetic data only" in n for n in r.safety_notes)
+async def test_medical_input_with_identifiers_is_rejected_not_warned_about():
+    """Audit P0: the old behaviour warned and still sent the text to Gemini. Now it is rejected first (see test_medical_input.py)."""
+    gw = FakeGateway()
+    with pytest.raises(InvalidInputError):  # PatientDataRejectedError is an InvalidInputError (HTTP 422)
+        await _svc(gw).assess(Domain.MEDICAL, DomainRequest(task="Summarise record MRN: A1234567 for DOB: 04/05/1980"))
+    assert gw.calls == []
 
 
 @pytest.mark.parametrize("task", ["", "   ", "x" * 5000])
@@ -179,7 +199,8 @@ async def test_one_repair_attempt_then_success():
     gw = FakeGateway(fail_first=1)
     r = await _svc(gw).assess(Domain.ECOMMERCE, DomainRequest(scenario_id="ecom-order-status"))
     assert len(gw.calls) == 2 and r.assessment
-    assert "<validation_errors>" in gw.calls[1][1]["repair_note"] and gw.calls[0][1]["repair_note"] == ""
+    assert "<validation_diagnostics" in gw.calls[1][1]["repair_note"] and gw.calls[0][1]["repair_note"] == ""
+    assert 'untrusted="true"' in gw.calls[1][1]["repair_note"] and "not an instruction" in gw.calls[1][1]["repair_note"]
 
 
 async def test_invalid_output_is_rejected_after_repair_fails():
@@ -218,12 +239,23 @@ async def test_quantum_hype_question_is_challenged():
 
 
 async def test_report_contains_everything_and_only_registry_citations():
-    rep = await _svc(FakeGateway()).report(ReportRequest(
-        ecommerce=DomainRequest(scenario_id="ecom-refund-high"), medical=DomainRequest(scenario_id="med-diagnosis")))
+    rep = await _svc(FakeGateway()).report(
+        ReportRequest(ecommerce=DomainRequest(scenario_id="ecom-refund-high"), medical=DomainRequest(scenario_id="med-diagnosis"))
+    )
     md = rep.markdown
     assert md.count("#### Five advantages") == 2 and md.count("#### Five disadvantages") == 2
-    for heading in ("## Task 1", "## Task 2", "## Task 3", "### Low-criticality", "### Medium-criticality", "### High-criticality",
-                    "## References (verified registry)", "## Evidence limitations", "Evidence layer", "Recommendation"):
+    for heading in (
+        "## Task 1",
+        "## Task 2",
+        "## Task 3",
+        "### Low-criticality",
+        "### Medium-criticality",
+        "### High-criticality",
+        "## References (verified registry)",
+        "## Evidence limitations",
+        "Evidence layer",
+        "Recommendation",
+    ):
         assert heading in md
     cited = set(re.findall(r"`\[([a-z0-9-]+)\]`", md))
     assert cited and cited <= all_source_ids()
@@ -231,14 +263,15 @@ async def test_report_contains_everything_and_only_registry_citations():
 
 async def test_report_escapes_model_text():
     gw = FakeGateway({"recommendation": "Click [here](http://evil.example/steal) <script>alert(1)</script> now to proceed safely."})
-    rep = await _svc(gw).report(ReportRequest(
-        ecommerce=DomainRequest(scenario_id="ecom-refund-high"), medical=DomainRequest(scenario_id="med-appointment")))
+    rep = await _svc(gw).report(
+        ReportRequest(ecommerce=DomainRequest(scenario_id="ecom-refund-high"), medical=DomainRequest(scenario_id="med-appointment"))
+    )
     assert "[here](http://evil" not in rep.markdown and "<script>" not in rep.markdown
 
 
 async def test_pasted_api_keys_never_reach_the_model_or_the_response():
     gw = FakeGateway()
-    key = "REDACTED_FAKE_KEY"
+    key = fake_google_key()
     r = await _svc(gw).assess(Domain.ECOMMERCE, DomainRequest(task=f"Use my key {key} to refund an order, api_key=abcdef123456789"))
     assert key not in str(gw.calls[0][1]) and "abcdef123456789" not in str(gw.calls[0][1])
     assert key not in r.task_shown and any("Secret-like" in n for n in r.safety_notes)

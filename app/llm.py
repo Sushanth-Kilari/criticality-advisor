@@ -13,10 +13,13 @@ not-found, invalid-request and output-validation problems are permanent and neve
 from __future__ import annotations
 
 import asyncio
+import importlib
+import json
 import logging
-from typing import Any, Awaitable, Callable, Protocol, TypeVar
+import re
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol, TypeVar
 
-import httpx
 from langchain_core.exceptions import (
     ModelAPIError,
     ModelAuthenticationError,
@@ -29,7 +32,7 @@ from langchain_core.exceptions import (
 from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, SecretStr, ValidationError
-from tenacity import AsyncRetrying, RetryError, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from app.config import Settings
 from app.errors import (
@@ -48,19 +51,109 @@ log = logging.getLogger("advisor.llm")
 
 T = TypeVar("T", bound=BaseModel)
 
+
+def _transport_error_types() -> tuple[type[BaseException], ...]:
+    """Timeout and network error classes of every HTTP backend the Google GenAI SDK can use.
+
+    google-genai 3.x requires `httpx2` and uses it by default. httpx2 is a fork under its own import name, so
+    its exceptions are NOT subclasses of `httpx`'s: catching only `httpx.TimeoutException` silently missed real
+    timeouts (observed against the installed SDK: the classes raised are `httpx2.ReadTimeout`/`ConnectTimeout`).
+    The SDK can be switched to plain httpx with GOOGLE_GENAI_HTTP_CLIENT, so handle whichever is installed.
+    """
+    found: list[type[BaseException]] = []
+    for name in ("httpx2", "httpx"):
+        try:
+            module = importlib.import_module(name)
+        except ImportError:
+            continue
+        found.extend(getattr(module, cls) for cls in ("TimeoutException", "NetworkError", "RemoteProtocolError") if hasattr(module, cls))
+    return tuple(found)
+
+
+_TRANSPORT_ERRORS = _transport_error_types()
 _TRANSIENT_TYPES: tuple[type[BaseException], ...] = (
-    ModelRateLimitError, ModelAPIError, TimeoutError, asyncio.TimeoutError, httpx.TimeoutException, httpx.TransportError,
+    ModelRateLimitError,
+    ModelAPIError,
+    TimeoutError,
+    ConnectionError,
+    *_TRANSPORT_ERRORS,
 )
+# A 200 response whose *body* is not JSON (proxy or captive-portal page, truncated stream) surfaces as a bare
+# json.JSONDecodeError from the SDK. It is an upstream fault, not a model answer, so it is treated as transient.
+_MALFORMED_BODY = json.JSONDecodeError
 _PERMANENT_TYPES: tuple[type[BaseException], ...] = (
-    ModelAuthenticationError, ModelPermissionDeniedError, ModelNotFoundError, ModelInvalidRequestError,
-    OutputParserException, ValidationError,
+    ModelAuthenticationError,
+    ModelPermissionDeniedError,
+    ModelNotFoundError,
+    ModelInvalidRequestError,
+    OutputParserException,
+    ValidationError,
 )
+_TRANSIENT_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+
+def _chain(exc: BaseException | None):
+    seen: set[int] = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def _status_code(exc: BaseException) -> int | None:
+    """HTTP status from a google-genai APIError (or similar) anywhere in the cause chain."""
+    for e in _chain(exc):
+        for attr in ("code", "status_code"):
+            value = getattr(e, attr, None)
+            if isinstance(value, int) and 100 <= value <= 599:
+                return value
+    return None
 
 
 def is_transient(exc: BaseException) -> bool:
+    """Retry only genuinely transient faults: rate limits, 5xx, timeouts, connection failures, garbled bodies."""
     if isinstance(exc, _PERMANENT_TYPES):
         return False
-    return isinstance(exc, _TRANSIENT_TYPES)
+    if isinstance(exc, (*_TRANSIENT_TYPES, _MALFORMED_BODY)):
+        return True
+    status = _status_code(exc)
+    return status in _TRANSIENT_STATUS
+
+
+_UNSAFE_DIAG_CHARS = re.compile(r"[^A-Za-z0-9_.\[\]:,()'/ %-]")
+
+
+def _clean(text: object, limit: int) -> str:
+    return _UNSAFE_DIAG_CHARS.sub("?", str(text))[:limit]
+
+
+def validation_diagnostics(exc: BaseException, max_errors: int = 6, max_chars: int = 1000) -> str:
+    """Bounded, value-free explanation of a validation failure, safe to show the model for one repair attempt.
+
+    It contains only field paths and pydantic error codes/messages. It never contains the rejected values or
+    any raw model text (LangChain's own exception message embeds the whole completion, so `str(exc)` must not
+    be used), and it is restricted to a conservative character set so it cannot close prompt delimiters.
+    Each line is short enough that `max_errors` failing fields always fit inside `max_chars`.
+    """
+    for e in _chain(exc):
+        if isinstance(e, ValidationError):
+            lines = []
+            for i, err in enumerate(e.errors(include_url=False, include_context=False, include_input=False)[: max_errors * 3]):
+                where = _clean(".".join(str(p) for p in err.get("loc", ())), 50)
+                code = _clean(err.get("type", ""), 30)
+                # the first few failures get the short message; the rest only path and code so every field is named
+                lines.append(f"{where}: {code}: {_clean(err.get('msg', ''), 60)}" if i < max_errors else f"{where}: {code}")
+            return "\n".join(lines)[:max_chars]
+    if any(isinstance(e, json.JSONDecodeError) for e in _chain(exc)):
+        return "The previous output was not valid JSON."
+    return "The previous output did not match the required schema."
+
+
+def describe_failure(exc: BaseException, *secrets: str) -> str:
+    """Internal diagnostic for logs only: exception class chain and HTTP status, scrubbed and bounded."""
+    names = " <- ".join(f"{type(e).__module__}.{type(e).__name__}" for e in _chain(exc))
+    status = _status_code(exc)
+    return scrub_secrets(f"{names}" + (f" status={status}" if status else ""), *secrets)[:300]
 
 
 def translate_error(exc: BaseException, *secrets: str) -> AdvisorError:
@@ -77,9 +170,9 @@ def translate_error(exc: BaseException, *secrets: str) -> AdvisorError:
         return InvalidInputError("Gemini could not process this request (it may be too large or unsupported). Try a shorter input.")
     if isinstance(exc, (OutputParserException, ValidationError)):
         err = OutputValidationError()
-        err.detail = scrub_secrets(str(exc), *secrets)[:1500]
+        err.detail = validation_diagnostics(exc)
         return err
-    if isinstance(exc, _TRANSIENT_TYPES):
+    if is_transient(exc):
         return UpstreamUnavailableError()
     return AdvisorError()
 
@@ -151,16 +244,16 @@ class GeminiGateway:
             sleep=self._sleep,
             before_sleep=lambda rs: log.warning(
                 "transient Gemini failure; retrying (attempt %s of %s): %s",
-                rs.attempt_number, self._settings.gemini_max_attempts, type(rs.outcome.exception()).__name__,
+                rs.attempt_number,
+                self._settings.gemini_max_attempts,
+                describe_failure(rs.outcome.exception(), *self._secrets()),
             ),
         )
         try:
             result = await retrying(chain.ainvoke, variables)
-        except RetryError as exc:  # pragma: no cover - reraise=True makes this unreachable
-            raise translate_error(exc.last_attempt.exception() or exc, *self._secrets()) from None
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the provider boundary: every failure becomes a safe AdvisorError, details only in the log
             err = translate_error(exc, *self._secrets())
-            log.error("Gemini call failed: %s (%s)", err.code, scrub_secrets(type(exc).__name__, *self._secrets()))
+            log.error("Gemini call failed (%s): %s", err.code, describe_failure(exc, *self._secrets()))
             raise err from None
         if result is None:  # LangChain can return None on a malformed tool call; never accept silently
             err = OutputValidationError()

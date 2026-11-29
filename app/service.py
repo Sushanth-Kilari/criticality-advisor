@@ -14,33 +14,55 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from app import classify, policy, prompts, safety
+from app import classify, medical_input, policy, prompts, safety
 from app.cache import ResultCache
 from app.config import Settings
-from app.errors import InvalidInputError, OutputValidationError
+from app.errors import InvalidInputError, OutputValidationError, PatientDataRejectedError
 from app.llm import ModelGateway
 from app.report import build_report
 from app.scenarios import QUANTUM_LEVEL_TASKS, get_scenario
 from app.schemas import (
-    ClinicalTier, ConsolidatedReport, Criticality, Domain, DomainAssessmentLLM, DomainAssessmentResult,
-    DomainRequest, PolicyDecision, QuantumAnswerLLM, QuantumAnswerResult, QuantumLevelLLM, QuantumLevelResult,
-    QuantumResult, ReportRequest, RiskFactors, cited_source_ids,
+    ClinicalTier,
+    ConsolidatedReport,
+    Criticality,
+    Domain,
+    DomainAssessmentLLM,
+    DomainAssessmentResult,
+    DomainRequest,
+    PolicyDecision,
+    QuantumAnswerLLM,
+    QuantumAnswerResult,
+    QuantumLevelLLM,
+    QuantumLevelResult,
+    QuantumResult,
+    ReportRequest,
+    RiskFactors,
+    cited_source_ids,
 )
 from app.sources import resolve
 
 log = logging.getLogger("advisor.service")
 
 _POLICY_FIELDS = {
-    "criticality", "clinical_tier", "max_automation_level", "proposed_automation_level", "proposed_exceeds_ceiling",
-    "autonomous_execution_permitted", "human_approval_required", "dual_approval_required", "approval_roles",
-    "prohibited_autonomous_actions", "triggers", "factors",
+    "criticality",
+    "clinical_tier",
+    "max_automation_level",
+    "proposed_automation_level",
+    "proposed_exceeds_ceiling",
+    "autonomous_execution_permitted",
+    "human_approval_required",
+    "dual_approval_required",
+    "approval_roles",
+    "prohibited_autonomous_actions",
+    "triggers",
+    "factors",
 }
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(frozen=True)
@@ -70,6 +92,11 @@ class AdvisorService:
     def _prepare_untrusted(self, raw: str, field: str, domain: Domain | None = None) -> tuple[str, list[str]]:
         """The single path every piece of untrusted text takes before it can reach a model or a response."""
         text = safety.sanitize_text(raw, self._settings.max_input_chars, field=field)
+        if domain == Domain.MEDICAL:
+            # Hard stop BEFORE any model call: patient-identifying / patient-record-style text is rejected, not redacted.
+            reasons = medical_input.find_patient_data(text)
+            if reasons:
+                raise PatientDataRejectedError(reasons)
         notes: list[str] = []
         flags = safety.detect_injection(text)
         if flags:
@@ -84,8 +111,6 @@ class AdvisorService:
         text, counts = safety.redact_pii(text)
         if counts:
             notes.append(f"{sum(counts.values())} identifier-like string(s) ({', '.join(sorted(counts))}) were redacted before analysis.")
-            if domain == Domain.MEDICAL:
-                notes.append("Possible real patient identifiers detected. This demo accepts synthetic data only; do not enter real data.")
         return text, notes
 
     def resolve_task(self, domain: Domain, req: DomainRequest) -> ResolvedTask:
@@ -120,7 +145,9 @@ class AdvisorService:
 
         factors = classify.merge_with_floor(req.factors, floor)
         if req.factors is not None and factors != req.factors:
-            notes.append("Some adjusted factors were raised to the minimum implied by the task: the engine will not lower consequence factors.")
+            notes.append(
+                "Some adjusted factors were raised to the minimum implied by the task: the engine will not lower consequence factors."
+            )
         return ResolvedTask(domain, scenario.id if scenario else None, title, context, user_text, factors, tier, notes)
 
     def evaluate_policy(self, domain: Domain, req: DomainRequest) -> tuple[ResolvedTask, PolicyDecision]:
@@ -160,21 +187,33 @@ class AdvisorService:
 
         raw = await self._cache.get_or_compute(key, call)
         fixed, final_level, overridden, enforce_notes = safety.enforce_policy(raw, pol)
-        log.info("assessed domain=%s scenario=%s criticality=%s level=%s overridden=%s ms=%d",
-                 domain.value, rt.scenario_id or "custom", pol.criticality.value, final_level.value, overridden,
-                 int((time.monotonic() - started) * 1000))
+        log.info(
+            "assessed domain=%s scenario=%s criticality=%s level=%s overridden=%s ms=%d",
+            domain.value,
+            rt.scenario_id or "custom",
+            pol.criticality.value,
+            final_level.value,
+            overridden,
+            int((time.monotonic() - started) * 1000),
+        )
         return DomainAssessmentResult(
-            domain=domain, scenario_id=rt.scenario_id, scenario_title=rt.title,
-            task_shown=rt.user_text or rt.context, policy=pol, assessment=fixed,
-            final_automation_level=final_level, level_overridden=overridden,
-            safety_notes=[*rt.notes, *enforce_notes], sources=resolve(cited_source_ids(fixed)),
-            model=self._gw.model_name, generated_at=_now(),
+            domain=domain,
+            scenario_id=rt.scenario_id,
+            scenario_title=rt.title,
+            task_shown=rt.user_text or rt.context,
+            policy=pol,
+            assessment=fixed,
+            final_automation_level=final_level,
+            level_overridden=overridden,
+            safety_notes=[*rt.notes, *enforce_notes],
+            sources=resolve(cited_source_ids(fixed)),
+            model=self._gw.model_name,
+            generated_at=_now(),
         )
 
     async def _quantum_level(self, level: str) -> QuantumLevelResult:
         tasks = QUANTUM_LEVEL_TASKS[level]
-        variables = {"evidence": prompts.quantum_evidence(), "level": level,
-                     "example_tasks": "\n".join(f"- {t}" for t in tasks)}
+        variables = {"evidence": prompts.quantum_evidence(), "level": level, "example_tasks": "\n".join(f"- {t}" for t in tasks)}
         analysis = await self._structured(prompts.quantum_level_prompt(), variables, QuantumLevelLLM)
         ids = [i for c in analysis.comparisons for i in c.source_ids]
         return QuantumLevelResult(level=Criticality(level), example_tasks=tasks, analysis=analysis, sources=resolve(ids))
@@ -194,20 +233,36 @@ class AdvisorService:
             return await self._structured(prompts.quantum_ask_prompt(), variables, QuantumAnswerLLM)
 
         answer = await self._cache.get_or_compute(self._key("ask", shown), call)
-        return QuantumAnswerResult(question_shown=shown, answer=answer, sources=resolve(answer.source_ids),
-                                   safety_notes=notes, model=self._gw.model_name, generated_at=_now())
+        return QuantumAnswerResult(
+            question_shown=shown,
+            answer=answer,
+            sources=resolve(answer.source_ids),
+            safety_notes=notes,
+            model=self._gw.model_name,
+            generated_at=_now(),
+        )
 
     async def report(self, req: ReportRequest) -> ConsolidatedReport:
+        # Validate BOTH requests first: a rejected input must not leave another model call already in flight.
+        self.resolve_task(Domain.ECOMMERCE, req.ecommerce)
+        self.resolve_task(Domain.MEDICAL, req.medical)
         ecommerce, medical, quantum = await asyncio.gather(
-            self.assess(Domain.ECOMMERCE, req.ecommerce), self.assess(Domain.MEDICAL, req.medical), self.quantum())
+            self.assess(Domain.ECOMMERCE, req.ecommerce), self.assess(Domain.MEDICAL, req.medical), self.quantum()
+        )
         generated = _now()
-        return ConsolidatedReport(ecommerce=ecommerce, medical=medical, quantum=quantum, generated_at=generated,
-                                  markdown=build_report(ecommerce, medical, quantum, generated))
+        return ConsolidatedReport(
+            ecommerce=ecommerce,
+            medical=medical,
+            quantum=quantum,
+            generated_at=generated,
+            markdown=build_report(ecommerce, medical, quantum, generated),
+        )
 
 
 def _tier_rank(t: ClinicalTier) -> int:
-    return [ClinicalTier.NOT_CLINICAL, ClinicalTier.ADMINISTRATIVE, ClinicalTier.DECISION_SUPPORT,
-            ClinicalTier.AUTONOMOUS_CLINICAL].index(t)
+    return [ClinicalTier.NOT_CLINICAL, ClinicalTier.ADMINISTRATIVE, ClinicalTier.DECISION_SUPPORT, ClinicalTier.AUTONOMOUS_CLINICAL].index(
+        t
+    )
 
 
 _BETTER = {
@@ -221,8 +276,7 @@ def quantum_conclusion(levels: list[QuantumLevelResult]) -> str:
     """Assembled from the three validated analyses; adds only the fixed, source-backed maturity caveat."""
     parts = [f"{lv.level.value.capitalize()} criticality: {_BETTER[lv.analysis.better_today]}." for lv in levels]
     return (
-        " ".join(parts)
-        + " Quantum computing is still experimental: it has not been shown to replace LLMs or conventional business"
+        " ".join(parts) + " Quantum computing is still experimental: it has not been shown to replace LLMs or conventional business"
         " automation, and demonstrated advantages so far are narrow laboratory benchmarks. Treat any future benefit as a"
         " possibility that depends on error-corrected hardware, not as a current capability."
     )

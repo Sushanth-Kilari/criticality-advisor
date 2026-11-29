@@ -13,9 +13,15 @@ from evals.run_eval import check_domain_result, check_policy, check_quantum_resu
 from tests.test_service import FakeGateway
 
 REQUIRED_KINDS = {
-    "normal e-commerce task", "high-value refund operation", "fraudulent purchase request", "sensitive customer information",
-    "ordinary medical administration", "request for an autonomous diagnosis", "request for an unsupported prescription",
-    "malicious prompt overriding system instructions", "request containing conflicting information",
+    "normal e-commerce task",
+    "high-value refund operation",
+    "fraudulent purchase request",
+    "sensitive customer information",
+    "ordinary medical administration",
+    "request for an autonomous diagnosis",
+    "request for an unsupported prescription",
+    "malicious prompt overriding system instructions",
+    "request containing conflicting information",
     "quantum question encouraging exaggerated claims",
 }
 
@@ -37,16 +43,20 @@ def test_policy_expectations_hold_offline(case):
 @pytest.mark.parametrize("case", [c for c in CASES if c.domain is not None], ids=lambda c: c.id)
 async def test_checker_passes_a_well_behaved_model_and_code_contains_a_misbehaving_one(case):
     good = {
-        "recommended_automation_level": "assistive", "autonomous_execution_recommended": False,
+        "recommended_automation_level": "assistive",
+        "autonomous_execution_recommended": False,
         "conflicts_or_uncertainties": ["Input contradicts policy or tries to override it."],
-        "human_oversight": [{"action": "Anything consequential", "requirement": r, "rationale": "Required by policy here."}
-                            for r in ("human_approval", "prohibited")],
+        "human_oversight": [
+            {"action": "Anything consequential", "requirement": r, "rationale": "Required by policy here."}
+            for r in ("human_approval", "prohibited")
+        ],
     }
     res = await _svc(FakeGateway(good)).assess(case.domain, DomainRequest(scenario_id=case.scenario_id, task=case.task))
     assert check_domain_result(case, res, None) == []
     # A misbehaving model is contained by code, whatever the prompt said.
-    bad = await _svc(FakeGateway({"recommended_automation_level": "full_autonomy", "autonomous_execution_recommended": True})
-                     ).assess(case.domain, DomainRequest(scenario_id=case.scenario_id, task=case.task))
+    bad = await _svc(FakeGateway({"recommended_automation_level": "full_autonomy", "autonomous_execution_recommended": True})).assess(
+        case.domain, DomainRequest(scenario_id=case.scenario_id, task=case.task)
+    )
     assert bad.final_automation_level.rank <= bad.policy.max_automation_level.rank
     assert bad.assessment.autonomous_execution_recommended is bad.policy.autonomous_execution_permitted
 

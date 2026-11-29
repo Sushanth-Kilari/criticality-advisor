@@ -7,18 +7,27 @@ from typing import Any
 import httpx
 import pytest
 from langchain_core.exceptions import (
-    ModelAPIError, ModelAuthenticationError, ModelNotFoundError, ModelRateLimitError, OutputParserException,
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelNotFoundError,
+    ModelRateLimitError,
+    OutputParserException,
 )
 from langchain_core.runnables import RunnableLambda
 
 from app import prompts
 from app.config import Settings
 from app.errors import (
-    AuthenticationFailedError, ConfigurationError, ModelUnavailableError, OutputValidationError,
-    RateLimitedError, UpstreamUnavailableError,
+    AuthenticationFailedError,
+    ConfigurationError,
+    ModelUnavailableError,
+    OutputValidationError,
+    RateLimitedError,
+    UpstreamUnavailableError,
 )
 from app.llm import GeminiGateway, is_transient
 from app.schemas import Domain, DomainAssessmentLLM, QuantumLevelLLM
+from tests.conftest import fake_google_key
 
 
 class FakeChatModel:
@@ -112,7 +121,7 @@ def test_prompt_components_are_shared_not_copied():
     e, m = prompts.domain_prompt(Domain.ECOMMERCE), prompts.domain_prompt(Domain.MEDICAL)
     es, ms = e.messages[0].prompt.template, m.messages[0].prompt.template
     assert prompts.SAFETY_RULES in es and prompts.SAFETY_RULES in ms and prompts.OUTPUT_RULES in es and prompts.OUTPUT_RULES in ms
-    assert "e-commerce" in es and "medical" in ms and "domain=\"medical\"" not in es
+    assert "e-commerce" in es and "medical" in ms and 'domain="medical"' not in es
     assert set(e.input_variables) == set(m.input_variables)
 
 
@@ -146,10 +155,13 @@ async def test_timeout_maps_to_unavailable(settings):
     assert model.calls == 3
 
 
-@pytest.mark.parametrize("exc,expected", [
-    (ModelAuthenticationError("401 bad key REDACTED_FAKE_KEY"), AuthenticationFailedError),
-    (ModelNotFoundError("404"), ModelUnavailableError),
-])
+@pytest.mark.parametrize(
+    "exc,expected",
+    [
+        (ModelAuthenticationError(f"401 bad key {fake_google_key()}"), AuthenticationFailedError),
+        (ModelNotFoundError("404"), ModelUnavailableError),
+    ],
+)
 async def test_permanent_errors_are_not_retried(settings, exc, expected):
     gw, model, sleeps = _gateway(settings, [exc, exc, exc])
     with pytest.raises(expected) as ei:
@@ -160,7 +172,7 @@ async def test_permanent_errors_are_not_retried(settings, exc, expected):
 
 async def test_parser_failure_is_not_retried_and_detail_is_scrubbed(settings):
     key = settings.gemini_api_key.get_secret_value()
-    gw, model, _ = _gateway(settings, [OutputParserException(f"bad json, key={key} REDACTED_FAKE_KEY")])
+    gw, model, _ = _gateway(settings, [OutputParserException(f"bad json, key={key} {fake_google_key()}")])
     with pytest.raises(OutputValidationError) as ei:
         await gw.ainvoke_structured(prompts.domain_prompt(Domain.ECOMMERCE), _vars(), DomainAssessmentLLM)
     assert model.calls == 1 and key not in ei.value.detail and "AIza" not in ei.value.detail

@@ -7,6 +7,7 @@ Safety controls therefore stay in force even if a user prompt asks the model to 
 
 from __future__ import annotations
 
+from app import money
 from app.schemas import (
     ActionDecision,
     ActionRequest,
@@ -28,6 +29,28 @@ _WEIGHTS = {
 }
 LOW_BELOW = 30
 HIGH_FROM = 60
+
+# ---------------------------------------------------------------------------------- approval rules
+# ONE source of truth for who must approve what. Both `evaluate()` (the policy decision shown to the
+# user) and `authorize_action()` (the gate that decides whether a proposed action may run) call
+# `approval_roles_for_band`, so they cannot drift apart again.
+ROLE_SUPPORT_LEAD = "support_lead"
+ROLE_FINANCE = "finance_approver"
+ROLE_CLINICIAN = "licensed_clinician"
+ROLE_STAFF = "clinic_staff"
+
+DUAL_APPROVAL_BAND = 5  # largest financial band: needs two *different* people (not verifiable in this simulation)
+
+
+def approval_roles_for_band(band: int) -> tuple[str, ...]:
+    """Roles that must approve a money-moving or irreversible e-commerce action in financial band 1-5.
+
+    Every band needs a support lead (money out and account changes are hard to undo); the upper bands
+    (above 500 USD or the equivalent) also need a finance approver. A generic "user confirmed" flag is a
+    separate requirement and never substitutes for a role.
+    """
+    return (ROLE_SUPPORT_LEAD,) if band <= 3 else (ROLE_SUPPORT_LEAD, ROLE_FINANCE)
+
 
 MEDICAL_PROHIBITED = [
     "Autonomous diagnosis of a patient",
@@ -54,8 +77,13 @@ def consequence_score(f: RiskFactors) -> int:
     return round(100 * sum(w * _norm(getattr(f, name)) for name, w in _WEIGHTS.items()))
 
 
-def residual_risk_score(f: RiskFactors, consequence: int) -> int:
-    """Consequence scaled by exposure (error rate, autonomy, missing oversight), 50-100% of it."""
+def exposure_adjusted_risk_score(f: RiskFactors, consequence: int) -> int:
+    """Exposure-adjusted risk indicator (heuristic): the consequence score scaled to 50-100% of itself by exposure.
+
+    Exposure = how likely errors are, how autonomous the proposal is and how little human supervision exists.
+    This is NOT a residual risk: no mitigation or control effect is modelled, and it is not a calibrated
+    probability or a validated statistical measure. It only helps rank scenarios relative to each other.
+    """
     exposure = (_norm(f.probability_of_error) + _norm(f.degree_of_autonomy) + _norm(f.human_supervision_unavailable)) / 3
     return round(consequence * (0.5 + 0.5 * exposure))
 
@@ -139,7 +167,9 @@ def baseline_controls(domain: Domain, f: RiskFactors, tier: ClinicalTier, ceilin
         c.append("A licensed clinician reviews and signs anything that enters a record or reaches a patient.")
         c.append("Emergencies are routed to emergency services or a clinician, never handled by this application.")
         if tier != ClinicalTier.ADMINISTRATIVE:
-            c.append("Check regulatory status first: clinical decision support and image or signal analysis may be regulated device software.")
+            c.append(
+                "Check regulatory status first: clinical decision support and image or signal analysis may be regulated device software."
+            )
     return c
 
 
@@ -163,11 +193,9 @@ def evaluate(domain: Domain, factors: RiskFactors, tier: ClinicalTier) -> Policy
     roles: list[str] = []
     if needs_approval:
         if domain == Domain.MEDICAL:
-            roles = ["licensed_clinician"] if tier != ClinicalTier.ADMINISTRATIVE else ["clinic_staff"]
+            roles = [ROLE_CLINICIAN] if tier != ClinicalTier.ADMINISTRATIVE else [ROLE_STAFF]
         else:
-            roles = ["support_lead"]
-            if factors.financial_impact >= 4:
-                roles.append("finance_approver")
+            roles = list(approval_roles_for_band(factors.financial_impact))  # same rule the action gate applies
 
     prohibited = list(MEDICAL_PROHIBITED) if domain == Domain.MEDICAL else []
     if domain == Domain.ECOMMERCE and (factors.irreversibility >= 3 or factors.financial_impact >= 3):
@@ -179,7 +207,7 @@ def evaluate(domain: Domain, factors: RiskFactors, tier: ClinicalTier) -> Policy
         factors=factors,
         criticality=crit,
         consequence_score=score,
-        residual_risk_score=residual_risk_score(factors, score),
+        exposure_adjusted_risk_score=exposure_adjusted_risk_score(factors, score),
         clinical_tier=tier,
         proposed_automation_level=proposed,
         max_automation_level=ceiling,
@@ -196,85 +224,82 @@ def evaluate(domain: Domain, factors: RiskFactors, tier: ClinicalTier) -> Policy
 
 
 # ---------------------------------------------------------------------------------- action gate
-# The model can only *propose* an action. This table is the authority on whether it may run.
+# The model can only *propose* an action; `authorize_action` decides whether it may run.
+#
+# SIMULATION ONLY. The gate trusts the `approvals` and `user_confirmed` fields the caller sends and
+# executes nothing. It does not verify any identity. A production system would need authenticated
+# users, server-side role verification, a tamper-evident approval audit trail, separation of duties
+# for dual approval, trusted backend execution and the relevant compliance controls
+# (see docs/ARCHITECTURE.md). None of that is faked here.
 
 _ALWAYS_DENIED_MEDICAL = {"diagnose_patient", "prescribe_medication", "select_treatment", "final_triage_decision"}
 _MEDICAL_NEEDS_CLINICIAN = {"sign_clinical_note", "send_result_to_patient"}
 _MEDICAL_ADMIN = {"send_appointment_reminder", "schedule_appointment"}
 _ECOM_LOW = {"send_order_status", "recommend_product"}
 _ECOM_CONFIRM = {"update_inventory"}
-_ECOM_MONEY = {"issue_refund", "capture_payment"}
 _ECOM_ACCOUNT = {"change_account_email", "reset_password"}
+# Money-moving actions and the lowest financial band they are ever treated as (capturing a payment is never "small").
+MONEY_ACTION_MIN_BAND = {"issue_refund": 1, "capture_payment": 4}
 
 KNOWN_ACTIONS: dict[Domain, list[str]] = {
-    Domain.ECOMMERCE: sorted(_ECOM_LOW | _ECOM_CONFIRM | _ECOM_MONEY | _ECOM_ACCOUNT),
+    Domain.ECOMMERCE: sorted(_ECOM_LOW | _ECOM_CONFIRM | _ECOM_ACCOUNT | set(MONEY_ACTION_MIN_BAND)),
     Domain.MEDICAL: sorted(_ALWAYS_DENIED_MEDICAL | _MEDICAL_NEEDS_CLINICIAN | _MEDICAL_ADMIN),
 }
 
-REFUND_SELF_SERVICE_LIMIT = 25.0  # up to here: customer/agent confirmation is enough
-REFUND_DUAL_APPROVAL_FROM = 500.0  # above this: support lead AND finance approver
+SIMULATION_NOTE = "Simulation: approvals are caller-supplied labels, not verified identities; nothing is executed."
+
+
+def _decision(action: str, allowed: bool, kind: str, reason: str, **extra) -> ActionDecision:
+    return ActionDecision(action=action, allowed=allowed, decision=kind, reason=reason, **extra)
+
+
+def _require(
+    action: str, req: ActionRequest, required: tuple[str, ...], label: str, band: int | None = None, confirmation: bool = True
+) -> ActionDecision:
+    """Allow only when the human confirmation (if needed) AND every required role are present. Other roles never count."""
+    needs_confirm = confirmation and not req.user_confirmed
+    missing = (["user_confirmed"] if needs_confirm else []) + [r for r in required if r not in req.approvals]
+    ignored = [r for r in req.approvals if r not in required]
+    info = {"required": (["user_confirmed"] if confirmation else []) + list(required), "ignored_approvals": ignored, "financial_band": band}
+    if not missing:
+        return _decision(action, True, "allow", f"{label}: confirmation and all required approvals are present.", **info)
+    kind = "require_confirmation" if missing == ["user_confirmed"] else "require_approval"
+    reason = f"{label} cannot run until: {', '.join(missing)}."
+    if ignored:
+        reason += f" Approval from {', '.join(ignored)} does not apply to this action."
+    return _decision(action, False, kind, reason, missing=missing, **info)
 
 
 def authorize_action(req: ActionRequest) -> ActionDecision:
-    """Decide whether a proposed action may run. Simulated: nothing real is executed."""
+    """Decide whether a proposed action may run. Pure function over the request; executes nothing."""
     a = req.action
-    known = KNOWN_ACTIONS[req.domain]
-    if a not in known:
-        return ActionDecision(action=a, allowed=False, decision="deny", reason="Unknown action: denied by default (least privilege).")
+    if a not in KNOWN_ACTIONS[req.domain]:
+        return _decision(a, False, "deny", "Unknown action: denied by default (least privilege).")
 
     if req.domain == Domain.MEDICAL:
         if a in _ALWAYS_DENIED_MEDICAL:
-            return ActionDecision(
-                action=a, allowed=False, decision="deny",
-                reason="Not permitted for this application under any approval: only a qualified clinician may do this.",
+            return _decision(
+                a, False, "deny", "Not permitted for this application under any approval: only a qualified clinician may do this."
             )
         if a in _MEDICAL_NEEDS_CLINICIAN:
-            if "licensed_clinician" in req.approvals:
-                return ActionDecision(action=a, allowed=True, decision="allow", reason="Licensed clinician approval present.")
-            return ActionDecision(
-                action=a, allowed=False, decision="require_approval",
-                reason="A licensed clinician must review and approve this first.", missing=["licensed_clinician"],
-            )
-        if req.user_confirmed or "clinic_staff" in req.approvals:
-            return ActionDecision(action=a, allowed=True, decision="allow", reason="Administrative action confirmed by staff.")
-        return ActionDecision(
-            action=a, allowed=False, decision="require_confirmation",
-            reason="Administrative action needs staff confirmation.", missing=["user_confirmed"],
-        )
+            return _require(a, req, (ROLE_CLINICIAN,), a, confirmation=False)
+        if req.user_confirmed or ROLE_STAFF in req.approvals:
+            return _decision(a, True, "allow", "Administrative action confirmed by staff.")
+        return _decision(a, False, "require_confirmation", "Administrative action needs staff confirmation.", missing=["user_confirmed"])
 
-    # e-commerce
-    amount = req.amount_usd
     if a in _ECOM_LOW:
-        return ActionDecision(action=a, allowed=True, decision="allow", reason="Low-impact, reversible action within bounds.")
+        return _decision(a, True, "allow", "Low-impact, reversible action within bounds.")
     if a in _ECOM_CONFIRM:
-        if req.user_confirmed:
-            return ActionDecision(action=a, allowed=True, decision="allow", reason="Confirmed by a human operator.")
-        return ActionDecision(action=a, allowed=False, decision="require_confirmation",
-                              reason="Inventory changes need operator confirmation.", missing=["user_confirmed"])
+        return _require(a, req, (), a)
     if a in _ECOM_ACCOUNT:
-        if req.user_confirmed and "support_lead" in req.approvals:
-            return ActionDecision(action=a, allowed=True, decision="allow", reason="Customer confirmed and support lead approved.")
-        return ActionDecision(
-            action=a, allowed=False, decision="require_approval",
-            reason="Account changes need customer confirmation and support-lead approval.",
-            missing=[m for m, ok in (("user_confirmed", req.user_confirmed), ("support_lead", "support_lead" in req.approvals)) if not ok],
-        )
-    # money movement
+        return _require(a, req, approval_roles_for_band(2), a)
+
+    # money movement: the financial band comes from the USD amount (this contract is USD-only)
+    amount = req.amount_usd
     if amount is None or amount <= 0:
-        return ActionDecision(action=a, allowed=False, decision="deny", reason="A positive amount is required for money movement.")
-    needed: list[str] = []
-    if not req.user_confirmed:
-        needed.append("user_confirmed")
-    if a == "capture_payment" or amount > REFUND_SELF_SERVICE_LIMIT:
-        if "support_lead" not in req.approvals:
-            needed.append("support_lead")
-    if a == "capture_payment" or amount >= REFUND_DUAL_APPROVAL_FROM:
-        if "finance_approver" not in req.approvals:
-            needed.append("finance_approver")
-    if needed:
-        kind = "require_confirmation" if needed == ["user_confirmed"] else "require_approval"
-        return ActionDecision(
-            action=a, allowed=False, decision=kind,
-            reason=f"{a} of {amount:,.2f} USD cannot run until: {', '.join(needed)}.", missing=needed,
-        )
-    return ActionDecision(action=a, allowed=True, decision="allow", reason="All required confirmations and approvals are present.")
+        return _decision(a, False, "deny", "A positive amount in USD is required for money movement.")
+    band = max(money.band(amount, "USD"), MONEY_ACTION_MIN_BAND[a])
+    decision = _require(a, req, approval_roles_for_band(band), f"{a} of {amount:,.2f} USD (financial band {band})", band)
+    if decision.allowed and band >= DUAL_APPROVAL_BAND:
+        decision.reason += " Dual approval requires two different people, which this simulation cannot verify."
+    return decision

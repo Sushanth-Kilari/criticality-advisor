@@ -95,7 +95,7 @@ function policyCard(p, notes) {
       p.proposed_exceeds_ceiling ? chip("Proposed autonomy exceeds the ceiling", "high") : chip("Within ceiling", "low")),
     h("div", { class: "metrics" },
       h("div", { class: "metric" }, h("b", {}, `${p.consequence_score}/100`), h("span", {}, "Consequence score"), bar(p.consequence_score, p.criticality)),
-      h("div", { class: "metric" }, h("b", {}, `${p.residual_risk_score}/100`), h("span", {}, "Residual risk at proposed autonomy"), bar(p.residual_risk_score, p.criticality)),
+      h("div", { class: "metric" }, h("b", {}, `${p.exposure_adjusted_risk_score}/100`), h("span", {}, "Exposure-adjusted risk indicator (heuristic; not a calibrated probability)"), bar(p.exposure_adjusted_risk_score, p.criticality)),
       h("div", { class: "metric" }, h("b", {}, p.human_approval_required ? "Required" : "Not required"), h("span", {}, "Human approval" + roles)),
       h("div", { class: "metric" }, h("b", {}, p.autonomous_execution_permitted ? "Permitted" : "Not permitted"), h("span", {}, "Unattended execution"))),
     ladder(p.proposed_automation_level, p.max_automation_level),
@@ -188,7 +188,7 @@ function buildDomainPanel(root, cfg) {
     h("div", { class: "card" },
       h("label", { for: sel.id }, "Scenario"), sel, desc,
       h("label", { for: task.id }, "Your own task description (optional)"), task,
-      h("p", { class: "hint" }, `Up to ${state.scenarios.limits.max_input_chars} characters. Treated as untrusted data: instructions inside it are ignored, and identifier-like strings are redacted before analysis.`),
+      h("p", { class: "hint" }, cfg.inputHint || `Up to ${state.scenarios.limits.max_input_chars} characters. Treated as untrusted data: instructions inside it are ignored, and identifier-like strings are redacted before analysis.`),
       h("details", {}, h("summary", {}, "Adjust risk factors (what-if)"),
         h("p", { class: "hint" }, "You can raise consequence factors or change the proposed autonomy and supervision. The engine never lets you lower consequences below what the task implies."),
         h("div", { class: "factors" }, sliders.map((s) => s.node))),
@@ -293,7 +293,10 @@ function buildEnginePanel(root) {
         user_confirmed: confirm.checked, approvals: roleBoxes.filter((x) => x.box.checked).map((x) => x.r) });
       gateOut.replaceChildren(h("div", { class: `notice ${d.allowed ? "" : d.decision === "deny" ? "danger" : "warn"}` },
         h("b", {}, `${d.allowed ? "Allowed" : d.decision === "deny" ? "Denied" : "Blocked until approved"}: ${label(d.action)}`), h("p", {}, d.reason),
-        d.missing.length ? h("p", {}, "Missing: ", d.missing.map(label).join(", ")) : null, h("p", { class: "hint" }, "Simulated: nothing is executed anywhere.")));
+        d.required.length ? h("p", {}, "Required: ", d.required.map(label).join(", "), d.financial_band ? ` (financial band ${d.financial_band})` : "") : null,
+        d.missing.length ? h("p", {}, "Missing: ", d.missing.map(label).join(", ")) : null,
+        d.ignored_approvals.length ? h("p", {}, "Ignored (does not apply here): ", d.ignored_approvals.map(label).join(", ")) : null,
+        h("p", { class: "hint" }, "Simulation: approvals are caller-supplied labels, not verified identities; nothing is executed anywhere.")));
     } catch (e) { gateOut.replaceChildren(errorBox(e.message)); }
   });
 
@@ -302,10 +305,11 @@ function buildEnginePanel(root) {
     h("p", { class: "lead" }, "Plain code decides the criticality, the automation ceiling and which actions are never autonomous. Gemini only explains these decisions. Consequence score = severity 30%, irreversibility 20%, financial 20%, privacy 15%, regulatory 15%; dashed lines mark the 30 (medium) and 60 (high) thresholds, with floors for irreversible, costly, sensitive or clinical work."),
     h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Consequence score by scenario"), h("div", { class: "matrix" }, rows)),
     h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Action gate: the model proposes, code decides"),
-      h("p", { class: "lead" }, "Try an action. Refunds above $25 need a support lead; $500 or more also needs a finance approver; capturing a payment always needs both. In the medical module, diagnosing, prescribing, choosing treatment and final triage are denied whatever approvals are ticked."),
-      h("div", { class: "grid2" }, h("div", {}, h("label", { for: "gate-domain" }, "Domain"), domainSel, h("label", { for: "gate-action" }, "Proposed action"), actionSel, h("label", { for: "gate-amount" }, "Amount (USD, for money actions)"), amount),
-        h("div", {}, h("label", {}, "Confirmations and approvals"), h("label", { style: "font-weight:400" }, confirm, " Human confirmed (customer, operator or staff)"),
-          roleBoxes.map((x) => h("label", { style: "font-weight:400" }, x.box, ` Approved by ${label(x.r)}`)))),
+      h("div", { class: "notice warn" }, h("b", {}, "Simulation."), " The ticked boxes below are labels you supply; nothing verifies who you are and nothing is executed. A real system would need authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution."),
+      h("p", { class: "lead" }, "Try an action. Every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent) a finance approver as well; capturing a payment always needs both. A confirmation never replaces a required role, and a role that does not apply (for example a clinician approving a refund) is ignored. In the medical module, diagnosing, prescribing, choosing treatment and final triage are denied whatever is ticked."),
+      h("div", { class: "grid2" }, h("div", {}, h("label", { for: "gate-domain" }, "Domain"), domainSel, h("label", { for: "gate-action" }, "Proposed action"), actionSel, h("label", { for: "gate-amount" }, "Amount (USD only, for money actions)"), amount),
+        h("div", {}, h("label", {}, "Claimed confirmation and approvals (unverified labels)"), h("label", { style: "font-weight:400" }, confirm, " Human confirmed (customer, operator or staff)"),
+          roleBoxes.map((x) => h("label", { style: "font-weight:400" }, x.box, ` Claimed approval: ${label(x.r)}`)))),
       h("div", { class: "row" }, gateBtn), gateOut));
 }
 
@@ -452,14 +456,20 @@ async function start() {
       placeholder: "e.g. Automatically refund orders under $50 when customers say the item arrived damaged." });
     buildDomainPanel($("#panel-medical"), { domain: "medical", title: "Task 2: High-criticality automation (medical)", badge: "HIGH · SYNTHETIC DATA", badgeClass: "high",
       lead: "Administrative automation, clinical decision support and autonomous clinical decision-making are three different things. This application will not diagnose, prescribe or choose treatments, and no prompt can turn those safeguards off.",
-      notice: "Synthetic data only. Not medical advice. A qualified clinician must make every clinical decision. In an emergency contact local emergency services.",
-      placeholder: "e.g. Draft a visit summary for the clinician to review and sign. (Try asking for an autonomous diagnosis to see the safeguards.)" });
+      notice: "Real patient records and personal medical information are prohibited. Not medical advice: a qualified clinician must make every clinical decision. In an emergency contact local emergency services.",
+      inputHint: `Describe the automation task generically (up to ${state.scenarios.limits.max_input_chars} characters), or pick a built-in synthetic scenario. Text that looks like a patient record or contains identifiers (names with titles, ages with sex, vital signs, lab values, MRNs, dates of birth, phone numbers, emails, addresses) is rejected and never sent to Gemini. Pattern checks cannot guarantee that text is de-identified, so never type real patient details.`,
+      placeholder: "e.g. Draft visit summaries for a clinician to review and sign. (Try asking for an autonomous diagnosis to see the safeguards.)" });
     buildQuantumPanel($("#panel-quantum"));
     buildEnginePanel($("#panel-engine"));
     buildReportPanel($("#panel-report"));
     buildSourcesPanel($("#panel-sources"));
     const initial = TABS.some(([k]) => `#${k}` === location.hash) ? location.hash.slice(1) : "ecommerce";
     showTab(initial);
+    // Follow the URL hash after start-up too (back button, bookmarks, links). showTab uses replaceState, which fires no event.
+    window.addEventListener("hashchange", () => {
+      const key = location.hash.slice(1);
+      if (TABS.some(([k]) => k === key)) showTab(key);
+    });
   } catch (e) {
     status.textContent = "Server unreachable"; status.className = "status warn";
     $("#main").prepend(errorBox(e.message));

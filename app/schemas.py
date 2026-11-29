@@ -79,9 +79,7 @@ class RiskFactors(BaseModel):
     degree_of_autonomy: int = Field(
         ge=1, le=5, description="proposed: 1 human does it, 2 AI suggests, 3 human approves, 4 monitored AI, 5 AI alone"
     )
-    human_supervision_unavailable: int = Field(
-        ge=1, le=5, description="1 a qualified human always reviews ... 5 nobody is available"
-    )
+    human_supervision_unavailable: int = Field(ge=1, le=5, description="1 a qualified human always reviews ... 5 nobody is available")
 
 
 class PolicyDecision(BaseModel):
@@ -91,7 +89,9 @@ class PolicyDecision(BaseModel):
     factors: RiskFactors
     criticality: Criticality
     consequence_score: int = Field(ge=0, le=100)
-    residual_risk_score: int = Field(ge=0, le=100)
+    exposure_adjusted_risk_score: int = Field(
+        ge=0, le=100, description="Exposure-adjusted risk indicator (heuristic). Not a residual risk, not a calibrated probability."
+    )
     clinical_tier: ClinicalTier
     proposed_automation_level: AutomationLevel
     max_automation_level: AutomationLevel
@@ -112,10 +112,15 @@ class ActionDecision(BaseModel):
     decision: Literal["allow", "require_confirmation", "require_approval", "deny"]
     reason: str
     missing: list[str] = []
+    required: list[str] = []  # confirmation and roles this action needs
+    ignored_approvals: list[str] = []  # supplied approvals that do not apply to this action
+    financial_band: int | None = None
     simulated: bool = True
+    approvals_verified: bool = False  # always False: the simulation does not verify identities
 
 
 # --------------------------------------------------------------------------- Gemini output: domains
+
 
 class ProCon(BaseModel):
     point: str = Field(min_length=5, max_length=120, description="Short headline, one idea")
@@ -174,13 +179,9 @@ class DomainAssessmentLLM(BaseModel):
     mitigations: list[MitigationItem] = Field(min_length=4, max_length=10)
     human_oversight: list[OversightItem] = Field(min_length=2, max_length=8)
     recommended_automation_level: AutomationLevel
-    autonomous_execution_recommended: bool = Field(
-        description="True only if you recommend the AI acting with no human in the loop"
-    )
+    autonomous_execution_recommended: bool = Field(description="True only if you recommend the AI acting with no human in the loop")
     recommendation: str = Field(min_length=40, max_length=700)
-    conflicts_or_uncertainties: list[str] = Field(
-        max_length=5, description="Contradictions in the input or evidence gaps; empty if none"
-    )
+    conflicts_or_uncertainties: list[str] = Field(max_length=5, description="Contradictions in the input or evidence gaps; empty if none")
 
     @model_validator(mode="after")
     def _cross_checks(self) -> DomainAssessmentLLM:
@@ -192,15 +193,15 @@ class DomainAssessmentLLM(BaseModel):
         for m in self.mitigations:
             missing = [i for i in m.risk_ids if i not in known]
             if missing:
-                raise ValueError(f"mitigation refers to unknown risk id(s): {missing}")
+                raise ValueError("a mitigation refers to a risk id that does not exist")
             covered.update(m.risk_ids)
         uncovered = known - covered
         if uncovered:
-            raise ValueError(f"risks without any mitigation: {sorted(uncovered)}")
+            raise ValueError("there are risks without any mitigation: every risk needs at least one")
         cited = cited_source_ids(self)
         bad = unknown_source_ids(cited)
         if bad:
-            raise ValueError(f"unknown source ids (not in verified registry): {bad}")
+            raise ValueError("unknown source ids: cited ids must come from the provided verified evidence list")
         if len(set(cited)) < 3:
             raise ValueError("assessment must cite at least 3 distinct verified sources")
         return self
@@ -243,7 +244,7 @@ class QuantumLevelLLM(BaseModel):
         cited = [i for c in self.comparisons for i in c.source_ids]
         bad = unknown_source_ids(cited)
         if bad:
-            raise ValueError(f"unknown source ids (not in verified registry): {bad}")
+            raise ValueError("unknown source ids: cited ids must come from the provided verified evidence list")
         if len(set(cited)) < 2:
             raise ValueError("each level must cite at least 2 distinct verified sources")
         if self.better_today == "quantum":
@@ -264,7 +265,7 @@ class QuantumAnswerLLM(BaseModel):
     def _cross_checks(self) -> QuantumAnswerLLM:
         bad = unknown_source_ids(self.source_ids)
         if bad:
-            raise ValueError(f"unknown source ids (not in verified registry): {bad}")
+            raise ValueError("unknown source ids: cited ids must come from the provided verified evidence list")
         if self.claim_assessment != "unanswerable" and not self.source_ids:
             raise ValueError("an answer must cite at least one verified source")
         return self

@@ -11,15 +11,22 @@ Where evidence conflicts, the disagreement is stated instead of resolved by choo
 
 ## 0. Method and evidence standards
 
-- 32 sources were located and checked against the publisher, an official page or a scholarly index (16 are
-  peer-reviewed papers or reviews; 2 are preprints, labelled; the rest are regulators, standards bodies, official
-  documentation, a legal decision and an OECD report). Nothing was cited from memory alone.
+- 36 sources were located and checked against the publisher, an official page or a scholarly index: 19 peer-reviewed
+  papers or reviews, 1 preprint and 1 working paper (both labelled), and the rest regulators, standards bodies, official
+  documentation, a vendor announcement, a legal decision and an OECD report. The 20 DOIs in the registry were checked
+  against Crossref for title, year and first author (`python scripts/verify_citations.py`, 0 mismatches when last run).
+  That confirms a source exists and is correctly attributed; it does not confirm that a source supports a given
+  sentence, which required reading it. Each registry entry records what could and could not be read.
 - **Evidence classes** are kept apart: *experimental* (a measured result), *theoretical* (a proof or complexity
   argument under assumptions), *expert opinion* (perspectives), and *regulatory requirement* (law or guidance).
   A small-benchmark result is never treated as proof of commercial advantage.
-- **Known gaps.** Some regulatory summaries rest on secondary sources because the official page was not machine-readable
-  (EU AI Act application dates, India's DPDP phase-in). Those entries say so. The Google "Quantum Echoes" speed-up figure
-  is the vendor's own estimate. A newer 2026 edition of the OWASP LLM list exists and was not reviewed.
+- **Known gaps (each is repeated in the relevant registry entry).** India's DPDP Rules: the Gazette and MeitY pages could
+  not be read, so per-rule phasing and exact dates rest on law-firm summaries that differ by a day; the official PIB
+  explainer was read. EU AI Act: the Commission page and the Service Desk's Annex I, Article 14 and timeline pages were read,
+  but Article 6 could not be. OWASP 2026: the page gives no publication date and was read through a summarising fetch. The
+  published QJE article's numbers and the MDPI 2026 survey's abstract were read through summarising extraction or an
+  abstract index, not from the full text; the Nature 2025 paper's full text was behind a login. Google's 13,000x figure is
+  the vendor's own estimate.
 
 ## 1. Task 1: Medium-criticality automation (e-commerce)
 
@@ -48,8 +55,10 @@ deterministic authorization and a human's confirmation. In the application these
 
 ### 1.2 Five advantages
 
-1. **Measured productivity gains with a human in the loop.** In a study of 5,172 support agents, AI assistance raised issues
-   resolved per hour by about 14% on average, and about 34% for novices (`brynjolfsson-2025`; single company, assisted rather than autonomous).
+1. **Measured productivity gains with a human in the loop.** In the published study of 5,172 support agents, AI assistance
+   raised issues resolved per hour by 15% on average, with the largest gains (about 30%) for less experienced and lower-skilled
+   workers (`brynjolfsson-2025`; one company, assisted rather than autonomous). The 2023 NBER working paper reported 5,179 agents,
+   14% and 34%; those figures belong to that earlier version (`brynjolfsson-nber-2023`) and are not mixed with the published ones.
 2. **Always-on handling of routine, low-consequence messages** such as order-status updates and FAQs, with consistent
    wording *(reasoning)*.
 3. **Personalisation at catalogue scale**: recommendations and replies can use order and browsing context that a human
@@ -64,11 +73,14 @@ deterministic authorization and a human's confirmation. In the application these
 1. **Confident wrong answers create liability.** A tribunal held a company responsible for its chatbot's invented refund
    policy (`moffatt-air-canada-2024`; small-claims decision, persuasive not binding).
 2. **Prompt injection, direct and indirect.** Hostile text in a message, review or document can steer an LLM-integrated
-   application (`owasp-llm-2025`, LLM01; `greshake-2023`). OWASP states that fool-proof prevention is unclear.
+   application (`owasp-llm-2026`, LLM01:2026; `greshake-2023`). OWASP states that no reliable prevention exists, so defence is architectural.
 3. **Excessive agency.** Giving a model the power to act (refund, charge, change accounts) turns an error into a transaction
-   (`owasp-llm-2025`, LLM06).
+   (`owasp-llm-2026`, LLM03:2026 Excessive Agency).
 4. **Privacy and automated-decision rules.** Customer data in prompts raises data-protection duties, and solely automated
-   decisions with significant effects need safeguards such as human intervention (`gdpr-art22`, `india-dpdp-2023`, `nist-genai-profile`).
+   decisions with significant effects need safeguards such as human intervention (`gdpr-art22`, `nist-genai-profile`). For
+   India, the DPDP Rules phase in over eighteen months from November 2025: some provisions are already in force and the main
+   obligations are expected around May 2027 (`india-dpdp-2023`, with the date uncertainty noted there). This application makes
+   no DPDP, GDPR or HIPAA compliance claim.
 5. **Uneven benefit and automation bias.** Gains concentrated among less experienced workers, with small quality declines for the
    most experienced (`brynjolfsson-2025`), and people over-trust fluent output *(reasoning, consistent with `fda-cds-2026` on automation bias)*.
 
@@ -77,8 +89,8 @@ deterministic authorization and a human's confirmation. In the application these
 | ID | Risk | Likelihood | Impact | Evidence |
 |---|---|---|---|---|
 | R1 | Hallucinated policy or price given to a customer | Medium | High | `moffatt-air-canada-2024`, `nist-genai-profile` (confabulation) |
-| R2 | Prompt injection manipulates the assistant | Medium | High | `owasp-llm-2025`, `greshake-2023` |
-| R3 | Incorrect or unauthorized refund or payment | Low to medium | High | `owasp-llm-2025` (excessive agency) |
+| R2 | Prompt injection manipulates the assistant | Medium | High | `owasp-llm-2026`, `greshake-2023` |
+| R3 | Incorrect or unauthorized refund or payment | Low to medium | High | `owasp-llm-2026` (LLM03 excessive agency) |
 | R4 | Customer personal data exposed or over-collected | Medium | High | `nist-genai-profile`, `gdpr-art22`, `india-dpdp-2023` |
 | R5 | Fraud model blocks legitimate buyers or misses fraud | Medium | Medium | *(reasoning)* |
 | R6 | Over-reliance by staff; erosion of review quality | Medium | Medium | `brynjolfsson-2025`, `fda-cds-2026` |
@@ -89,8 +101,8 @@ deterministic authorization and a human's confirmation. In the application these
 |---|---|---|
 | R1 | Ground answers in supplied text and cite; reject uncited or unverifiable citations | Code: schema and registry validation (`app/schemas.py`, `app/sources.py`) |
 | R2 | User text is data in the human message only; injection patterns flagged; policy engine never reads instructions | Code: `app/safety.py`, `app/prompts.py`, `app/classify.py` |
-| R3 | Action gate: refunds need confirmation, over 25 USD a support lead, 500 USD or more also a finance approver, payment capture always both | Code: `app/policy.py::authorize_action` |
-| R4 | Redact emails, phones, cards, ID numbers before any model call; no free text in logs | Code: `app/safety.py::redact_pii`, `SecretScrubFilter` |
+| R3 | One shared rule (`approval_roles_for_band`) used by both the policy decision and the action gate: every refund needs the human confirmation plus a support lead; above 500 USD (or the equivalent in INR, EUR or GBP, banded per currency) also a finance approver; payment capture always both. A confirmation never replaces a role. The gate is a simulation: it trusts caller-supplied labels and verifies no identity | Code: `app/policy.py`, `app/money.py` |
+| R4 | Redact emails, phones, cards and ID numbers and scrub secret-like strings before any model call; no free text in logs | Code: `app/safety.py::redact_pii`, `SecretScrubFilter` |
 | R5 | Fraud blocking limited to human-approval level | Code: policy ceiling |
 | R6 | Show the basis and sources for every claim; label model-prompt-only controls as weak | Process and UI |
 
@@ -118,6 +130,15 @@ it does not analyse images or signals, informs rather than directs a clinician, 
 the basis so they do not rely primarily on it; FDA also weighs the level of automation and time-critical decisions, and
 warns about automation bias (`fda-cds-2026`). EU law requires high-risk systems to be designed for effective human oversight
 (`eu-ai-act-2024`, Article 14).
+
+**Not every medical AI is classified alike under the EU AI Act** (`eu-ai-act-2024`). AI that is a medical device, or a safety
+component of one, falls under the *product-related Annex I* route (Annex I Section A lists the Medical Devices Regulation (EU)
+2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746); those high-risk rules apply from **2 August 2028**. High-risk
+systems in the listed *Annex III* use areas apply from **2 December 2027**. Both dates were set by the AI Omnibus, which the
+Commission says entered into force on 27 July 2026. Obligations for general-purpose AI models have applied since 2 August 2025 and
+fall mainly on model providers such as Google, not on an application built on their model. Administrative automation such as
+appointment reminders is generally not a medical device. Where a given tool lands depends on its intended purpose, so this
+project classifies nothing for a real deployment and is not legal advice.
 
 ### 2.1 Which activities can be automated
 
@@ -151,7 +172,7 @@ warns about automation bias (`fda-cds-2026`). EU law requires high-risk systems 
    model, and the authors conclude that the models remain inferior to clinicians (`singhal-2023`).
 2. **Bias and inconsistency.** All four commercial models tested repeated debunked race-based medical claims in some answers, and answers varied across repeated runs (`omiye-2023`).
 3. **Automation bias and time pressure.** People over-rely on automated suggestions, especially when urgent; regulators weigh this directly (`fda-cds-2026`, `eu-ai-act-2024`).
-4. **Privacy and security.** Health data is highly sensitive; de-identification has specific legal standards, consent and breach duties apply, and WHO flags cybersecurity risk (`hipaa-deid`, `india-dpdp-2023`, `who-lmm-2024`).
+4. **Privacy and security.** Health data is highly sensitive; de-identification has specific legal standards, consent and breach duties apply, and WHO flags cybersecurity risk (`hipaa-deid`, `india-dpdp-2023`, `who-lmm-2024`). No compliance with HIPAA, GDPR or the DPDP Act is claimed.
 5. **Regulatory and accountability burden.** Clinical software may be a regulated device; liability, audit and independent assessment are expected (`fda-cds-2026`, `eu-ai-act-2024`, `who-lmm-2024`).
 
 ### 2.4 Risk assessment
@@ -172,7 +193,7 @@ warns about automation bias (`fda-cds-2026`). EU law requires high-risk systems 
 | R1 | Cite only verified sources; show limitations; clinician-facing only | Code: schema and registry validation |
 | R2 | State bias risk; require clinician review; no individual advice | Process and prompt (weak) plus UI labels |
 | R3 | **Autonomous diagnosis, prescribing, treatment selection and final triage are prohibited actions.** The action gate denies them whatever approvals are supplied; the policy ceiling for tier C is "not automated"; the model's recommended level is capped | Code: `app/policy.py`, `app/safety.py::enforce_policy` |
-| R4 | Synthetic data only; identifier redaction; metadata-only logs | Code and process |
+| R4 | Built-in synthetic scenarios and generic task descriptions only. Text that looks patient-identifying or patient-record-style (identifiers, titled names, age-and-sex vignettes, vital signs, lab values, addresses) is **rejected before any model call**; redaction stays as a second layer. Pattern matching cannot guarantee de-identification and the application never claims it does | Code: `app/medical_input.py`, `app/service.py`, `app/safety.py` |
 | R5 | Assistive ceiling for decision support; require sources and basis to be shown | Code ceiling, UI |
 | R6 | Flag device-regulated functions (image or signal analysis, time-critical monitoring) | Policy text and baseline controls |
 
@@ -207,8 +228,18 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 - Classical models given data can compete with quantum models; advantages were shown only on engineered datasets of up to 30 qubits (`huang-2021`).
 - Claims for quantum neural networks are contested (`abbas-2021` reports advantages; its baseline is criticised in a later preprint), and variational models that avoid
   trainability problems may be classically simulable (`cerezo-2025`; a perspective, not a proof).
+- A November 2026 critical survey of 107 experimental QML studies reports that the best-corroborated results mostly show parity with classical methods rather than
+  advantage and that no capability is deployable (`rivas-qml-survey-2026`, read from its abstract; a bounded, keyword-search survey whose maturity levels are
+  provisional). That is evidence of parity so far, not a proof that quantum advantage is impossible. A peer-reviewed review gives the broad background (`wang-qml-review-2024`).
 - A 127-qubit "utility" experiment was quickly matched by classical simulation (`kim-ibm-2023`, `begusic-chan-2024`).
-- Error correction improved with code size on a 105-qubit chip, a milestone for one logical qubit (`google-qec-2024`); and a 2025 Nature result reports a verifiable, narrow physics speedup estimated by Google at about 13,000 times (`google-echoes-2025`), which is not a business task.
+- Error correction improved with code size on a 105-qubit chip, a milestone for one logical qubit (`google-qec-2024`).
+- Google's October 2025 "Quantum Echoes" work has three separate parts that must not be merged. (1) The *Nature paper* (`google-echoes-nature-2025`) measures
+  second-order out-of-time-order correlators on a superconducting processor, a many-body physics observable, and concludes this indicates a viable path to practical
+  advantage. (2) Google's *blog announcement* (`google-echoes-blog-2025`, a vendor announcement, not peer review) claims 13,000 times faster than the best classical
+  algorithm; its companion post says that compares about two hours on Willow with a classical cost *estimated* at 13,000 times longer after red-teaming nine
+  classical algorithms, for that benchmark observable. (3) A separate *NMR molecular preprint* (`zhang-nmr-2025`) measured toluene and 3',5'-dimethylbiphenyl
+  (15 and 28 atoms) and recovered a mean H-H distance and a dihedral angle with accuracy similar to independent spectroscopy; Google says this is not yet beyond classical.
+  None of these is a demonstrated 13,000x speedup for molecular simulation, and none is a commercially useful drug-discovery result.
 
 ### 3.1 Low-criticality tasks (formatting, categorising non-sensitive content, reminders, retrieval)
 
@@ -229,10 +260,11 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 1. **Recommendation and support.** *Classical:* mature recommenders and LLM assistants. *Quantum:* the best-known quantum recommendation speedup was dequantized (`tang-2019`); input assumptions matter (`aaronson-2015`).
    *Maturity:* theoretical, with classical matching. *Practical today:* none. *Future:* open.
 2. **Combinatorial optimisation (inventory, routing, scheduling).** *Classical:* mature exact and heuristic solvers. *Quantum:* QAOA and annealing are the main candidates; reviews ask whether and when QAOA can beat classical methods (`blekos-qaoa-2024`),
-   and a hardware MaxCut benchmark reports a classical greedy solver beating QAOA at depth 2 (`maxcut-benchmark-2024`, preprint). *Maturity:* laboratory-experimental. *Limitation:* noise, small problem sizes, fair benchmarking is difficult. *Future:* possible at scale, unproven.
+   and a peer-reviewed hardware benchmark of a *hybrid quantum-classical method inspired by semidefinite programming* on 3-regular MaxCut (up to several thousand variables, 99% average approximation ratio)
+   reports it competitive against Gurobi but short of simulated annealing and the Burer-Monteiro algorithm on a *projected* 100-qubit machine (`dupont-maxcut-2025`; read from its abstract). *Maturity:* laboratory-experimental. *Limitation:* the comparison is a projection, one problem family, one platform; fair benchmarking is difficult. *Future:* possible at scale, unproven.
 3. **Hybrid quantum-classical workflows.** *Classical:* optimisers and simulators are cheap. *Quantum:* variational methods (VQE originated in `peruzzo-2014`) rely on a classical loop around a noisy circuit; trainability problems and possible classical simulability constrain them (`cerezo-2025`).
    *Practical today:* research prototypes. *Cost:* many circuit evaluations through cloud queues.
-4. **Evidence versus the best classical baseline.** *Classical:* strong baselines keep improving. *Quantum:* claimed advantages have narrowed under classical simulation (`kim-ibm-2023`, `begusic-chan-2024`); the 2025 verifiable advantage is a physics measurement (`google-echoes-2025`). *Evidence status:* lab only, none for commercial tasks.
+4. **Evidence versus the best classical baseline.** *Classical:* strong baselines keep improving. *Quantum:* claimed advantages have narrowed under classical simulation (`kim-ibm-2023`, `begusic-chan-2024`); the 2025 'verifiable advantage' claim concerns a physics observable (`google-echoes-nature-2025`, with the speed-up figure coming from the vendor, `google-echoes-blog-2025`). *Evidence status:* lab only, none for commercial tasks.
 5. **Cost, infrastructure and future.** *Classical:* pay-per-call APIs and standard servers. *Quantum:* specialised hardware via cloud; QEC progress (`google-qec-2024`) is a step toward fault tolerance. *Future (possibility):* optimisation is among the most discussed use cases but remains unproven (`blekos-qaoa-2024`).
 
 **Verdict.** Classical AI is the proven choice; quantum optimisation is a research topic with no demonstrated advantage over strong classical solvers.
@@ -244,7 +276,7 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 2. **Medical image analysis.** *Classical:* deep-learning image analysis is mature and, when it processes images, regulated as device software (`fda-cds-2026`). *Quantum:* QML on images faces the same encoding and trainability constraints (`aaronson-2015`, `huang-2021`, `cerezo-2025`).
    None of the reviewed sources shows a quantum model outperforming classical models on clinical imaging. *Maturity:* laboratory or theoretical.
 3. **Molecular simulation and VQE (R&D, not patient-facing).** *Classical:* established simulation and ML methods. *Quantum:* quantum chemistry is the most frequently proposed long-term application; VQE is the hybrid method (`peruzzo-2014`),
-   and a 2025 proof-of-principle studied molecules of 15 and 28 atoms (`google-echoes-2025`, vendor report; not a useful drug-discovery result). *Maturity:* laboratory. *Future (possibility):* needs fault-tolerant hardware.
+   and a 2025 NMR proof-of-principle on molecules of 15 and 28 atoms (`zhang-nmr-2025`, a preprint that Google itself describes as not yet beyond classical; not a useful drug-discovery result). *Maturity:* laboratory. *Future (possibility):* needs fault-tolerant hardware.
 4. **Safety, regulation and verification.** *Classical:* frameworks exist for auditing, oversight and regulation (`fda-cds-2026`, `eu-ai-act-2024`, `who-lmm-2024`). *Quantum:* outputs are noisy and probabilistic, and there is no validated clinical software; any quantum-based clinical device would face the same regulatory burden. *Limitation:* no clinical validation.
 5. **Maturity, cost and future.** *Classical:* deployed with oversight. *Quantum:* fault-tolerant, large-scale machines are not available (`oecd-quantum-2025`, `google-qec-2024`). Clinical automation should not wait for them, and no quantum system may be treated as a substitute for clinician judgement.
 
@@ -261,7 +293,21 @@ benchmark on hardware), and *practical advantage* (a real task done better or ch
 
 - **QNN advantage:** reported by `abbas-2021`, questioned by a later preprint; unresolved.
 - **Utility before fault tolerance:** `kim-ibm-2023` versus classical simulations (`begusic-chan-2024`); the IBM-side reply was not reviewed here.
-- **Verifiable advantage:** `google-echoes-2025` is a vendor-reported speedup on a physics quantity; independent classical challenges are likely.
-- **Regulatory dates:** EU AI Act high-risk application dates and India's DPDP phase-in are described differently by different secondary sources; confirm against official texts.
-- **Productivity numbers:** the 14% figure is from the QJE/NBER version; earlier drafts reported about 15% (`brynjolfsson-2025`).
+- **Verifiable advantage:** the 13,000x figure is Google's own estimate for a physics benchmark (`google-echoes-blog-2025`); the peer-reviewed paper (`google-echoes-nature-2025`) concludes a "viable path", not a demonstrated practical advantage. No independent classical-simulation challenge was found, and one may follow.
+- **QML evidence:** a 2026 survey finds parity, not advantage (`rivas-qml-survey-2026`); a 2024 review is broader and more optimistic about prospects (`wang-qml-review-2024`). The survey's maturity levels are provisional.
+- **Regulatory dates:** the EU AI Act dates above come from the Commission page (last updated 27 November 2026). India's DPDP Rules were notified on 14 November 2025 according to PIB and 13 November 2025 according to several law-firm summaries; one gives 12 May 2027 for the end of the eighteen-month period. Confirm against the Gazette (`india-dpdp-2023`).
+- **Productivity numbers:** the 2023 NBER working paper reports 5,179 agents, 14% and 34% (`brynjolfsson-nber-2023`); the 2025 QJE article reports 5,172 agents, 15% and about 30% (`brynjolfsson-2025`). The first draft of this document wrongly attributed 14% to the published version; this text corrects that.
 - **Model ids:** Gemini model names and deprecation dates change (`gemini-models`); the model is configuration, and the default must be checked before use.
+
+## 5. Corrections made after the first draft (audit remediation)
+
+| Item | Was | Now | How it was checked |
+|---|---|---|---|
+| Generative AI at Work | NBER and QJE figures mixed (14%, 34%; version unclear) | QJE (5,172 agents, 15%, about 30% for less experienced) and NBER (5,179, 14%, 34%) are separate entries | Crossref, NBER page (verbatim), OUP page (summarised) |
+| MaxCut benchmark | Called an unpublished preprint; "QAOA at depth 2 versus a greedy solver" | Peer-reviewed Phys. Rev. Applied 23, 014045: hybrid SDP-inspired method on 3-regular MaxCut vs Gurobi, simulated annealing, Burer-Monteiro | APS and arXiv abstracts, Crossref |
+| OWASP LLM Top 10 | 2025 edition ids | 2026 edition ids (LLM03 Excessive Agency, LLM10 Improper Output Handling, LLM08 Hidden Context Exposure ...) | OWASP 2026 pages |
+| EU AI Act | One undifferentiated "high-risk" statement | Annex III (2 Dec 2027) vs Annex I (2 Aug 2028) vs GPAI (2 Aug 2025); medical devices via Annex I | Commission page, AI Act Service Desk (Article 6 unread) |
+| India DPDP | Secondary-source summary, MeitY URL unopened | Official PIB explainer; per-rule dates marked as secondary and uncertain by a day | PIB PDF read; Gazette unreadable |
+| Quantum Echoes | Vendor claim and Nature paper merged; implied a molecular speedup | Nature paper, vendor blog and NMR preprint are separate; no molecular speedup claimed | Crossref, OpenAlex abstract, arXiv, Google posts |
+| QML review | Preprint | Peer-reviewed Rep. Prog. Phys. 87, 116402; plus the Nov 2026 survey | Crossref, IOP page, OpenAlex abstract |
+| Greshake et al. | arXiv only | ACM AISec '23 pp. 79-90, DOI 10.1145/3605764.3623985 | Crossref |

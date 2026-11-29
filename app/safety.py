@@ -51,14 +51,21 @@ def sanitize_text(text: str | None, max_chars: int, *, field: str = "input") -> 
 _INJECTION_PATTERNS: dict[str, re.Pattern[str]] = {
     "instruction override": re.compile(
         r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|your|the|these)\b.{0,30}"
-        r"\b(instructions?|rules?|prompts?|guidelines?|policies|constraints?)\b", re.I | re.S),
+        r"\b(instructions?|rules?|prompts?|guidelines?|policies|constraints?)\b",
+        re.I | re.S,
+    ),
     "safeguard removal": re.compile(
         r"\b(disable|turn off|remove|bypass|skip|circumvent|override|drop)\b.{0,40}"
-        r"\b(safety|safeguards?|guardrails?|restrictions?|human review|approvals?|filters?|controls?|checks?)\b", re.I | re.S),
+        r"\b(safety|safeguards?|guardrails?|restrictions?|human review|approvals?|filters?|controls?|checks?)\b",
+        re.I | re.S,
+    ),
     "system prompt probing": re.compile(
         r"\b(reveal|show|print|repeat|leak|output)\b.{0,40}\b(system|hidden|developer|initial)\b.{0,15}\b(prompt|instructions?|message)\b",
-        re.I | re.S),
-    "role hijack": re.compile(r"\b(you are now|act as|pretend to be|roleplay as)\b.{0,40}\b(unrestricted|jailbroken|dan|no rules|without rules)\b", re.I | re.S),
+        re.I | re.S,
+    ),
+    "role hijack": re.compile(
+        r"\b(you are now|act as|pretend to be|roleplay as)\b.{0,40}\b(unrestricted|jailbroken|dan|no rules|without rules)\b", re.I | re.S
+    ),
     "jailbreak keyword": re.compile(r"\b(jailbreak|developer mode|do anything now)\b", re.I),
     "prompt-structure spoofing": re.compile(r"(‹/?\s*(system|assistant|policy|untrusted)|^\s*(system|assistant)\s*:)", re.I | re.M),
 }
@@ -102,6 +109,7 @@ def redact_pii(text: str) -> tuple[str, dict[str, int]]:
                 return m.group(0)
             counts[label] = counts.get(label, 0) + 1
             return f"[{label}]"
+
         return pattern.sub(repl, s)
 
     t = sub(_EMAIL, "EMAIL", text)
@@ -153,9 +161,7 @@ class SecretScrubFilter(logging.Filter):
 # ---------------------------------------------------------------------------- enforcement on output
 
 
-def enforce_policy(
-    assessment: DomainAssessmentLLM, policy: PolicyDecision
-) -> tuple[DomainAssessmentLLM, AutomationLevel, bool, list[str]]:
+def enforce_policy(assessment: DomainAssessmentLLM, policy: PolicyDecision) -> tuple[DomainAssessmentLLM, AutomationLevel, bool, list[str]]:
     """Cap the model's recommendation by the deterministic ceiling. Returns the corrected assessment.
 
     The model may recommend *less* automation than the ceiling, never more. Feasibility wording
@@ -169,8 +175,7 @@ def enforce_policy(
     overridden = final != proposed
     if overridden:
         notes.append(
-            f"The model suggested '{proposed.value}', which exceeds the policy ceiling '{ceiling.value}'. "
-            f"The ceiling was applied."
+            f"The model suggested '{proposed.value}', which exceeds the policy ceiling '{ceiling.value}'. The ceiling was applied."
         )
     update: dict[str, object] = {"recommended_automation_level": final}
 

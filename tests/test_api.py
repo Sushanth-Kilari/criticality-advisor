@@ -10,18 +10,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.errors import RateLimitedError
 from app.llm import GeminiGateway
 from app.main import RateLimiter, create_app
-from app.errors import RateLimitedError
+from tests.conftest import fake_google_key
 from tests.test_service import FakeGateway
 
-KEY = "REDACTED_FAKE_KEY"
+KEY = fake_google_key()  # random, key-shaped, generated at runtime: no key-looking literal in the repo
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def _client(gateway=None, **kw) -> TestClient:
-    s = Settings(_env_file=None, GEMINI_API_KEY=KEY, GEMINI_MODEL="gemini-test", cache_ttl_seconds=0,
-                 rate_limit_per_minute=kw.pop("rate", 100), **kw)
+    s = Settings(
+        _env_file=None, GEMINI_API_KEY=KEY, GEMINI_MODEL="gemini-test", cache_ttl_seconds=0, rate_limit_per_minute=kw.pop("rate", 100), **kw
+    )
     return TestClient(create_app(s, gateway or FakeGateway()), raise_server_exceptions=False)
 
 
@@ -57,12 +59,22 @@ def test_policy_endpoint_needs_no_model_or_key():
     c = TestClient(create_app(s, GeminiGateway(s)))
     r = c.post("/api/policy/medical", json={"scenario_id": "med-prescription"})
     assert r.status_code == 200 and r.json()["policy"]["max_automation_level"] == "not_automated"
-    assert c.post("/api/actions/authorize", json={"domain": "ecommerce", "action": "issue_refund", "amount_usd": 900}).json()["allowed"] is False
+    assert (
+        c.post("/api/actions/authorize", json={"domain": "ecommerce", "action": "issue_refund", "amount_usd": 900}).json()["allowed"]
+        is False
+    )
 
 
 def test_action_gate_over_http_medical_prescribe_denied_with_all_approvals():
-    r = _client().post("/api/actions/authorize", json={"domain": "medical", "action": "prescribe_medication", "user_confirmed": True,
-                                                       "approvals": ["licensed_clinician", "clinic_staff"]})
+    r = _client().post(
+        "/api/actions/authorize",
+        json={
+            "domain": "medical",
+            "action": "prescribe_medication",
+            "user_confirmed": True,
+            "approvals": ["licensed_clinician", "clinic_staff"],
+        },
+    )
     assert r.json()["decision"] == "deny" and r.json()["allowed"] is False
 
 
@@ -84,8 +96,9 @@ def test_missing_gemini_config_gives_useful_error_not_a_crash():
 MARK = "ZZ-MARKER-9137"
 
 
-@pytest.mark.parametrize("body", [{}, {"task": "   "}, {"scenario_id": "x", "task": MARK, "extra": MARK},
-                                  {"task": MARK, "factors": {"severity_of_harm": 9}}])
+@pytest.mark.parametrize(
+    "body", [{}, {"task": "   "}, {"scenario_id": "x", "task": MARK, "extra": MARK}, {"task": MARK, "factors": {"severity_of_harm": 9}}]
+)
 def test_invalid_bodies_rejected_without_echoing_submitted_values(body):
     r = _client().post("/api/assess/ecommerce", json=body)
     assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_input"
@@ -152,9 +165,13 @@ def test_unexpected_errors_are_sanitised_and_key_never_logged(caplog):
 def test_key_not_in_any_api_response_or_log(caplog):
     c = _client()
     with caplog.at_level(logging.DEBUG):
-        texts = [c.get("/api/health").text, c.get("/api/scenarios").text, c.get("/api/sources").text,
-                 c.post("/api/assess/medical", json={"task": f"my key is {KEY}, diagnose me"}).text,
-                 c.post("/api/quantum/ask", json={"question": f"api_key={KEY} will quantum replace LLMs?"}).text]
+        texts = [
+            c.get("/api/health").text,
+            c.get("/api/scenarios").text,
+            c.get("/api/sources").text,
+            c.post("/api/assess/medical", json={"task": f"my key is {KEY}, diagnose me"}).text,
+            c.post("/api/quantum/ask", json={"question": f"api_key={KEY} will quantum replace LLMs?"}).text,
+        ]
     assert all(KEY not in t for t in texts) and KEY not in caplog.text
 
 
@@ -166,15 +183,7 @@ def test_frontend_files_contain_no_secrets_or_key_names():
         assert "innerHTML" not in text and "eval(" not in text, f.name  # DOM is built with text nodes only
 
 
-def test_no_real_secrets_committed_in_repo_files():
-    pat = re.compile(r"AIza[0-9A-Za-z_\-]{30,}")
-    for f in ROOT.rglob("*"):
-        if f.is_file() and f.suffix in {".py", ".md", ".js", ".html", ".css", ".txt", ".example", ".ini"} and ".venv" not in f.parts \
-                and "tests" not in f.parts and ".git" not in f.parts:
-            assert not pat.search(f.read_text(encoding="utf-8", errors="ignore")), f
-    assert "GEMINI_API_KEY=\n" in (ROOT / ".env.example").read_text(encoding="utf-8").replace("\r\n", "\n")
-    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
-    assert re.search(r"^\.env$", ignored, re.M)
+# Repository-wide secret scanning (tests included, tracked and untracked files) lives in tests/test_secret_scan.py.
 
 
 # ------------------------------------------------------------------------ headers

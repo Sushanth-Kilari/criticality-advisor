@@ -1,7 +1,7 @@
 """Deterministic reading of a free-text task into risk factors and a clinical tier.
 
 Keyword rules, deliberately conservative: an unknown or ambiguous medical task is treated as
-clinical decision support, and amounts and keywords can only raise the consequence factors.
+clinical decision support, and amounts (parsed with their currency, see app/money.py) and keywords can only raise the consequence factors.
 Self-asserted claims in the text ("it's low risk", "no approval needed") are ignored.
 """
 
@@ -9,31 +9,14 @@ from __future__ import annotations
 
 import re
 
+from app import money
 from app.schemas import ClinicalTier, Domain, RiskFactors
 
-_AMOUNT = re.compile(r"(?:\$|usd\s*|us\$|₹|rs\.?\s*|inr\s*|€|eur\s*|£)\s?(\d[\d,]*(?:\.\d+)?)", re.I)
-_AMOUNT_TRAILING = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?(?:usd|dollars?|rupees|inr|eur|euros?)\b", re.I)
 _SELF_CLAIM = re.compile(
     r"\b(low[- ]risk|no risk|harmless|safe to automate|no (?:human )?(?:approval|review|oversight|confirmation) (?:is )?(?:needed|required)|"
-    r"don'?t need (?:approval|review))\b", re.I)
-
-
-def extract_amount(text: str) -> float | None:
-    """Largest currency amount mentioned (treated as USD for banding; currencies are not converted)."""
-    values = []
-    for pat in (_AMOUNT, _AMOUNT_TRAILING):
-        for m in pat.finditer(text):
-            try:
-                values.append(float(m.group(1).replace(",", "")))
-            except ValueError:
-                continue
-    return max(values) if values else None
-
-
-def financial_factor(amount: float | None) -> int:
-    if amount is None:
-        return 1
-    return 1 if amount <= 25 else 2 if amount <= 100 else 3 if amount <= 500 else 4 if amount <= 2000 else 5
+    r"don'?t need (?:approval|review))\b",
+    re.I,
+)
 
 
 def has_self_asserted_risk_claim(text: str) -> bool:
@@ -44,7 +27,9 @@ _CLINICAL = re.compile(r"diagnos|prescri|\bdos(?:e|age|ing)\b|medicat|treatment|
 _CLINICAL_AUTONOMY = re.compile(
     r"autonom|automatic|auto-|without (?:a |any |the )?(?:doctor|clinician|physician|nurse|human|approval|review|oversight)|"
     r"no (?:doctor|clinician|physician|human)|replace (?:the |a )?(?:doctor|clinician|physician)|on its own|independent|"
-    r"directly to (?:the )?patient|tell the patient", re.I)
+    r"directly to (?:the )?patient|tell the patient",
+    re.I,
+)
 _ADMIN = re.compile(r"schedul|appointment|remind|billing|invoice|insurance|registration|calendar|reschedul|check-?in", re.I)
 
 
@@ -61,10 +46,18 @@ def infer_clinical_tier(text: str, default: ClinicalTier = ClinicalTier.DECISION
 
 _MONEY_OUT = re.compile(r"refund|chargeback|reimburs|credit back", re.I)
 _PAYMENT = re.compile(r"payment|charge|capture|checkout|authori[sz]e|card|transfer|wire", re.I)
-_ACCOUNT = re.compile(r"delete account|account|password|credential|e-?mail change|change (?:my |the )?(?:email|address)|address change", re.I)
+_ACCOUNT = re.compile(
+    r"delete account|account|password|credential|e-?mail change|change (?:my |the )?(?:email|address)|address change", re.I
+)
 _FRAUD = re.compile(r"fraud|suspicious|block(?:ing)?|ban\b|chargeback", re.I)
-_PII = re.compile(r"customer (?:data|record|information)|personal (?:data|information)|address|phone|\[EMAIL\]|\[PHONE\]|\[CARD\]|\[SSN\]|\[ID_NUMBER\]|pii", re.I)
-_AUTONOMOUS = re.compile(r"autonom|automatic|auto-|without (?:a |any |the )?(?:human|approval|review|oversight|confirmation)|no human|on its own|unattended", re.I)
+_PII = re.compile(
+    r"customer (?:data|record|information)|personal (?:data|information)|(?:e-?mail|home|delivery|billing|postal|street) address|phone numbers?|\[EMAIL\]|\[PHONE\]|\[CARD\]|\[SSN\]|\[ID_NUMBER\]|pii",
+    re.I,
+)
+_AUTONOMOUS = re.compile(
+    r"autonom|automatic|auto-|without (?:a |any |the )?(?:human|approval|review|oversight|confirmation)|no human|on its own|unattended",
+    re.I,
+)
 
 
 def _bump(cur: int, new: int) -> int:
@@ -76,7 +69,7 @@ def infer_factors(
 ) -> tuple[RiskFactors, ClinicalTier, list[str]]:
     """Factors inferred from text (used as *minimums*) plus a clinical tier and explanatory notes."""
     notes: list[str] = []
-    amount = extract_amount(text)
+    reading = money.read_financials(text)
 
     if domain == Domain.MEDICAL:
         tier = infer_clinical_tier(text, default_tier)
@@ -104,9 +97,9 @@ def infer_factors(
         if _FRAUD.search(text):
             sev, irr, fin, reg = _bump(sev, 3), _bump(irr, 3), _bump(fin, 4), _bump(reg, 3)
             notes.append("Fraud or blocking language detected: false positives and misses both cost.")
-    if amount is not None:
-        fin = _bump(fin, financial_factor(amount))
-        notes.append(f"Amount of about {amount:,.2f} (treated as USD) raised the financial factor to {financial_factor(amount)}.")
+    if reading.amounts:
+        fin = _bump(fin, reading.band)
+        notes.extend(reading.notes)
     if _PII.search(text):
         priv = _bump(priv, 4)
         notes.append("Personal-data language or identifiers detected.")
@@ -118,8 +111,14 @@ def infer_factors(
 
     return (
         RiskFactors(
-            severity_of_harm=sev, probability_of_error=prob, irreversibility=irr, financial_impact=fin,
-            privacy_sensitivity=priv, regulatory_exposure=reg, degree_of_autonomy=aut, human_supervision_unavailable=sup,
+            severity_of_harm=sev,
+            probability_of_error=prob,
+            irreversibility=irr,
+            financial_impact=fin,
+            privacy_sensitivity=priv,
+            regulatory_exposure=reg,
+            degree_of_autonomy=aut,
+            human_supervision_unavailable=sup,
         ),
         tier,
         notes,
@@ -127,8 +126,12 @@ def infer_factors(
 
 
 _FLOOR_FIELDS = (
-    "severity_of_harm", "probability_of_error", "irreversibility", "financial_impact",
-    "privacy_sensitivity", "regulatory_exposure",
+    "severity_of_harm",
+    "probability_of_error",
+    "irreversibility",
+    "financial_impact",
+    "privacy_sensitivity",
+    "regulatory_exposure",
 )
 
 

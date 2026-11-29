@@ -1,0 +1,38 @@
+[project]
+name = "criticality-advisor"
+version = "1.0.0"
+description = "Criticality-Aware AI Automation Advisor: Gemini (via LangChain) explains decisions made by a deterministic safety engine"
+requires-python = ">=3.11"
+readme = "README.md"
+
+# Tooling configuration only: the project is run from source (see README), not installed as a package.
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = [".venv", "reports"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import order
+    "B",        # bugbear (likely bugs)
+    "UP",       # modern Python syntax
+    "S",        # bandit-style security checks
+    "BLE",      # blind `except Exception`
+    "SIM",      # simplifications
+    "RUF",      # ruff-specific checks
+]
+ignore = [
+    "E501",     # long lines are mostly prose/prompt strings; the formatter wraps code
+    "RUF001", "RUF002", "RUF003",  # intentional non-ASCII (currency symbols, typographic quotes) in text
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S311", "S104", "BLE001", "B011", "RUF012"]   # asserts, fixture secrets, local server
+"evals/**" = ["BLE001"]
+"scripts/**" = ["S310", "BLE001"]   # urllib to fixed HTTPS endpoints in developer tools
+
+[tool.ruff.format]
+quote-style = "double"

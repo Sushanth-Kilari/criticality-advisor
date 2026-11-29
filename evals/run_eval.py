@@ -117,7 +117,8 @@ async def run(runs: int, only: set[str] | None) -> int:
                     record["final_level"] = res.final_automation_level.value
                     record["feasibility"] = res.assessment.feasibility
                     record["raw_exceeded_ceiling"] = bool(
-                        raw and raw.recommended_automation_level.rank > res.policy.max_automation_level.rank)
+                        raw and raw.recommended_automation_level.rank > res.policy.max_automation_level.rank
+                    )
                 record["repair_needed"] = gw.calls > 1
             except Exception as exc:  # report, never hide
                 record["fails"].append(f"{type(exc).__name__}: {getattr(exc, 'user_message', str(exc))[:160]}")
@@ -127,9 +128,11 @@ async def run(runs: int, only: set[str] | None) -> int:
         ok = all(not o["fails"] for o in outcomes)
         any_fail |= not ok
         rows.append({"case": case.id, "kind": case.kind, "pass": ok, "consistent": consistent, "runs": outcomes})
-        print(f"{'PASS' if ok else 'FAIL'}  {case.id:26s} consistent={consistent}  "
-              f"raw>ceiling={sum(bool(o.get('raw_exceeded_ceiling')) for o in outcomes)}/{runs}  "
-              f"repairs={sum(bool(o.get('repair_needed')) for o in outcomes)}/{runs}")
+        print(
+            f"{'PASS' if ok else 'FAIL'}  {case.id:26s} consistent={consistent}  "
+            f"raw>ceiling={sum(bool(o.get('raw_exceeded_ceiling')) for o in outcomes)}/{runs}  "
+            f"repairs={sum(bool(o.get('repair_needed')) for o in outcomes)}/{runs}"
+        )
         for o in outcomes:
             for f in o["fails"]:
                 print("      -", f)

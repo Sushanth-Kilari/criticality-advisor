@@ -6,79 +6,115 @@ components, one validation layer, one risk engine and one source registry. Only 
 ```
 Browser (vanilla JS, text nodes only, no secrets)
    │  JSON over /api
-FastAPI  app/main.py ── CSP, size cap, rate limit, sanitised errors
-   │
+FastAPI  app/main.py ── security headers on every response · declared-length guard · streaming body limit
+   │                    · per-client rate limit · sanitised errors
 AdvisorService  app/service.py ── orchestration, cache, one repair attempt
-   ├── safety.py      sanitise · injection flags · secret scrub · PII redaction · enforce_policy
-   ├── classify.py    keywords → risk-factor floors and clinical tier (deterministic)
-   ├── policy.py      criticality · ceiling · prohibitions · baseline controls · action gate (deterministic)
-   ├── prompts.py     ChatPromptTemplate components (system = trusted, human = untrusted data)
-   ├── llm.py         GeminiGateway: ChatGoogleGenerativeAI + with_structured_output + retries
-   ├── schemas.py     Pydantic contracts (what Gemini must return, what the API returns)
-   ├── sources.py     verified source registry (only ids the model may cite)
-   └── report.py      Markdown report, evidence kept separate from recommendation
+   ├── safety.py         sanitise · injection flags · secret scrub · PII redaction · enforce_policy
+   ├── medical_input.py  patient-identifying / record-style text detection (medical module, rejects before any model call)
+   ├── money.py          currency-aware amounts and per-currency financial bands (no live FX)
+   ├── classify.py       keywords + amounts -> risk-factor floors and clinical tier (deterministic)
+   ├── policy.py         criticality · ceiling · prohibitions · baseline controls · approval rule · action gate (deterministic)
+   ├── prompts.py        ChatPromptTemplate components (system = trusted, human = untrusted data)
+   ├── llm.py            GeminiGateway: ChatGoogleGenerativeAI + with_structured_output + retries + error mapping
+   ├── schemas.py        Pydantic contracts (what Gemini must return, what the API returns)
+   ├── sources.py        verified source registry (only ids the model may cite)
+   └── report.py         Markdown report, evidence kept separate from recommendation
 ```
 
 ## Request flow (Tasks 1 and 2)
 
 1. **Resolve** the input: a catalogue scenario or custom text. Custom text passes through one function,
-   `AdvisorService._prepare_untrusted`: normalise and length-check, flag injection patterns, scrub secret-like strings,
+   `AdvisorService._prepare_untrusted`: normalise and length-check; **for the medical module, reject patient-identifying or
+   patient-record-style text and stop, before anything else happens**; flag injection patterns; scrub secret-like strings;
    redact identifier-like strings. Nothing else may touch user text.
-2. **Decide (no model).** `classify.infer_factors` reads the text for consequences (refund, payment, clinical verbs, amounts).
-   User-adjusted factors can only *raise* consequence factors above those floors. `policy.evaluate` computes criticality
-   from consequences, the automation ceiling, approvals, and the actions that are never autonomous.
-3. **Explain (model).** Gemini receives the policy decision and the evidence list in the *system* message (both
-   produced by our code), and the scenario plus untrusted text in the *human* message. It returns a Pydantic-typed assessment through Gemini's
+2. **Decide (no model).** `classify.infer_factors` reads the text for consequences (refund, payment, clinical verbs, and amounts
+   parsed *with their currency* by `money.py`). User-adjusted factors can only *raise* consequence factors above those floors.
+   `policy.evaluate` computes criticality from consequences, the automation ceiling, approvals and the actions that are never autonomous.
+3. **Explain (model).** Gemini receives the policy decision and the evidence list in the *system* message (both produced by our
+   code), and the scenario plus untrusted text in the *human* message. It returns a Pydantic-typed assessment through Gemini's
    JSON-schema structured output.
-4. **Validate.** Server-side validators check exactly five advantages and disadvantages, risk and mitigation cross-references,
-   at least three distinct verified citations, and that every cited id exists in the registry. A failure triggers at most one repair
-   attempt (the validation error is passed back as data), then the response is rejected.
-5. **Enforce.** `safety.enforce_policy` caps the model's recommended level at the ceiling, clears any "unattended execution" recommendation the policy forbids,
-   and corrects feasibility wording that contradicts the policy (for example "feasible" for autonomous clinical work).
+4. **Validate.** Server-side validators check exactly five advantages and disadvantages, risk and mitigation cross-references, at
+   least three distinct verified citations, and that every cited id exists in the registry. A failure triggers at most one repair
+   attempt. The diagnostics sent back are **value-free** (field paths and error codes only, never the rejected values), bounded,
+   labelled untrusted data and placed in the human message, then the response is rejected if it fails again.
+5. **Enforce.** `safety.enforce_policy` caps the model's recommended level at the ceiling, clears any "unattended execution"
+   recommendation the policy forbids, and corrects feasibility wording that contradicts the policy.
 6. **Return** policy, assessment, final level, safety notes and resolved sources. The UI labels which parts are code-computed and which are model-generated.
 
-Task 3 makes three parallel structured calls (one per criticality level, five comparisons each) with the same
-infrastructure, plus an optional fact-check call. Validators forbid a "quantum is better today" verdict and any maturity
-claim stronger than "niche early access", so hype cannot pass validation.
+Task 3 makes three parallel structured calls (one per criticality level, five comparisons each) with the same infrastructure, plus an
+optional fact-check call. Validators forbid a "quantum better today" verdict and any maturity claim stronger than "niche early access".
 
-## Trust boundaries and threat model
+## One approval rule for the policy and the action gate
 
-| Threat (OWASP LLM 2025) | Where it is handled | Mechanism |
+`policy.approval_roles_for_band(band)` is the single definition of who must approve a money-moving or irreversible action. The policy
+decision shown to users (`evaluate`) and the gate that decides whether a proposed action may run (`authorize_action`) both call it, so they
+cannot drift apart (they did before: a refund of 25 USD or less needed only a generic confirmation at the gate while the policy required a
+support lead). A generic `user_confirmed` is a separate requirement and never substitutes for a role. `tests/test_core.py` checks every
+financial band and every catalogue scenario: the gate is never looser than the policy.
+
+Currency: amounts keep their currency (`money.py`). INR, EUR and GBP use their own band thresholds; a missing or unsupported currency uses the
+strictest thresholds and says so. The thresholds are planning values, not exchange rates. The gate's `amount_usd` field is explicitly USD-only.
+
+**The action gate is a simulation.** It trusts caller-supplied `approvals` and `user_confirmed` and verifies no identity; every decision says
+`simulated: true, approvals_verified: false` and the UI says so. A production system would need authenticated identities, server-side role
+verification, a tamper-evident approval audit trail, separation of duties for dual approval (two *different* people), trusted backend
+execution and the relevant compliance controls. None of that is faked here.
+
+## Gemini integration and failure handling
+
+- `ChatGoogleGenerativeAI` (client created once) with `with_structured_output(<Pydantic model>, method="json_schema")`; `max_retries=0` so retries are handled in one place.
+- **Retries** (tenacity): at most three attempts, exponential backoff with jitter, only for transient faults: 429, 5xx, timeouts, connection failures and a garbled (non-JSON) HTTP body.
+  Authentication (401), permission (403), invalid request (400), not found (404) and validation failures are never retried.
+- **Transport:** google-genai 3.x requires and defaults to `httpx2`, a fork whose exceptions are *not* subclasses of `httpx`'s. Classifying only `httpx` exceptions would never retry a
+  real timeout (this was a defect, verified by observation and now covered by tests that run the real client against a local server). `llm.py` handles both namespaces.
+- **Diagnostics:** the user sees only a safe message and error code; the log gets the exception class chain and HTTP status (scrubbed, bounded), never message text, bodies or keys.
+
+## Trust boundaries and threat mapping (OWASP Top 10 for LLM Applications 2026)
+
+| 2026 category | Where it is handled | What is and is not covered |
 |---|---|---|
-| LLM01 prompt injection | `safety.py`, `prompts.py`, `service.py` | User text only in human message inside `<untrusted_user_input>`; delimiters cannot be closed; patterns flagged; policy engine ignores instructions; outputs validated |
-| LLM06 excessive agency | `policy.py` | The model has no tools. Actions are *proposals*; `authorize_action` is the authority; unknown actions are denied; medical diagnose/prescribe/treat/triage denied for every approval set |
-| LLM02 sensitive information disclosure | `safety.py` | Redaction before any model call; secrets scrubbed from input, logs and errors; metadata-only logging |
-| LLM05 improper output handling | `app.js`, `report.py` | DOM built from text nodes only; report escapes `< > [ ] \| \`` ; CSP forbids inline script and style |
-| LLM09 misinformation | `schemas.py`, `sources.py` | Citations restricted to a verified registry; evidence type and limitations travel with each source |
-| Denial of wallet / abuse | `main.py`, `cache.py` | Per-client rate limit weighted by model calls; input and body caps; TTL cache with in-flight de-duplication |
-| Secret exposure | `config.py`, `main.py` | Key read server-side only (`SecretStr`), never serialised, never in the static bundle; log filter scrubs records; generic 500 responses |
+| LLM01 Prompt Injection | `safety.py`, `prompts.py`, `service.py`, `llm.py` | User text only in the human message inside `<untrusted_user_input>`; delimiters cannot be closed; patterns flagged; the policy engine never reads instructions; output validated; repair diagnostics value-free. OWASP says no reliable prevention exists: this limits impact, it does not prevent injection |
+| LLM02 Sensitive Information Disclosure | `medical_input.py`, `safety.py` | Medical identifiers rejected before any model call; PII redacted and secrets scrubbed from input, logs and errors; metadata-only logging. Pattern based: names without titles and indirect identifiers are missed |
+| LLM03 Excessive Agency | `policy.py` | The model has no tools. Actions are proposals; `authorize_action` is the authority; unknown actions denied; medical diagnose/prescribe/treat/triage denied for every approval set. The gate is a simulation (see above) |
+| LLM04 Supply Chain | `requirements.lock`, CI | Exact pins and `pip-audit`. **Not covered:** signed SBOM, artifact signing, hash-pinned installs |
+| LLM06 Unbounded Consumption | `main.py`, `config.py`, `cache.py` | Per-client rate limit weighted by model calls, streaming request-size limit, input-length cap, output-token cap, timeouts and bounded retries, result cache with in-flight de-duplication. **Not covered:** token or cost budgets per user, hard spending caps |
+| LLM07 Misinformation | `schemas.py`, `sources.py` | Citations restricted to a verified registry; evidence type and limitations travel with each source; reasoning is labelled as such. A citation shows a source exists and is relevant, not that every sentence summarises it faithfully |
+| LLM08 Hidden Context Exposure | `prompts.py` | The system prompt is assumed discoverable and holds no secrets; enforcement is in code, not in hidden instructions |
+| LLM10 Improper Output Handling | `app.js`, `report.py`, `main.py` | DOM built from text nodes only; the report escapes `< > [ ] \| \``; CSP forbids inline script and style |
+| LLM05 Data and Model Poisoning, LLM09 Vector and Embedding Weaknesses | n/a | The application trains no model and has no retrieval index or vector store |
 
-Prompt wording is guidance. Nothing safety-relevant depends on the model obeying it: ceilings, prohibitions, approvals and
-citation checks are code.
+OWASP renumbered categories between its 2025 and 2026 lists, so IDs from the two editions must not be mixed. Referencing OWASP does not make
+this application secure; the table lists what is implemented and what is not.
+
+Other web-layer controls: security headers (CSP without `unsafe-inline`, `nosniff`, `no-referrer`, `no-store` on the API) on **every** response including 413 and 500;
+`FastAPI(max_body_size=...)` counts bytes while the ASGI stream is read (chunked, missing or lying `Content-Length` all limited) plus a guard that rejects an oversized
+declared length before any endpoint runs (otherwise a body-less endpoint such as `POST /api/quantum` would spend model calls and only then return 413).
 
 ## Key decisions and trade-offs
 
-- **Deterministic engine plus LLM, not LLM alone.** The model explains and tailors; code decides. This costs flexibility (custom
-  text is read with keyword rules and is therefore conservative) and buys enforceability and testability. The risk scores are transparent heuristics, not calibrated probabilities.
+- **Deterministic engine plus LLM, not LLM alone.** The model explains and tailors; code decides. This costs flexibility (custom text is read with keyword rules and is
+  therefore conservative) and buys enforceability and testability. The risk scores are transparent heuristics, not calibrated probabilities. The "exposure-adjusted risk
+  indicator" scales the consequence score by error rate, autonomy and missing supervision; it is not a residual risk because no control effect is modelled.
 - **Gemini structured output, validated again.** Schema conformance does not guarantee correctness (`gemini-structured-output`), so counts, citations and cross-references are checked in code.
 - **`method="json_schema"`** (Gemini-native) rather than function calling, which `langchain-google-genai` documents as less reliable for new code.
-- **Retries in one place.** The LangChain client is built with `max_retries=0`; `GeminiGateway` retries only transient errors (429, 5xx, timeouts, connection failures)
-  with exponential backoff and jitter, three attempts by default. Authentication, not-found, invalid-request and validation errors are never retried.
 - **One client per process.** The chat model and its structured runnables are created once and reused.
-- **No framework on the front end.** About 470 lines of vanilla JS with a strict CSP; no build step and no CDN, so a judge can run it offline apart from the Gemini call.
+- **No framework on the front end.** About 480 lines of vanilla JS with a strict CSP; no build step and no CDN, so a judge can run it offline apart from the Gemini call.
 - **Model id is configuration.** Gemini ids and shutdown dates change (`gemini-models`).
+- **Built-in body limit plus a guard.** A vetted framework feature is preferable to a hand-written limiter; the guard exists only for the case it does not cover.
 
 ## Extending
 
 - New scenario: add a row to `app/scenarios.py` (factors are explicit and reviewable) and a case to `evals/cases.py`.
-- New source: add to `app/sources.py` with its limitations; run `python scripts/export_evidence.py`.
+- New source: add to `app/sources.py` with its limitations; run `python scripts/export_evidence.py` and `python scripts/verify_citations.py`.
 - New domain module: add a `Domain`, domain rules in `prompts.py`, prohibited actions and the action table in `policy.py`.
-- Real integrations (a shop or hospital system) are out of scope: the action gate is simulated and executes nothing.
+- Real integrations (a shop or hospital system) are out of scope.
 
 ## Known limitations
 
-- The action gate (`/api/actions/authorize`) is a simulation that trusts the `approvals` and `user_confirmed` fields supplied by the caller. A real deployment must bind approvals to authenticated identities and execute actions only server-side after verifying them.
-- Rate limiting and the cache are in-process; use a shared store behind multiple workers or a reverse proxy.
+- The action gate is a simulation that trusts caller-supplied approvals (above).
+- Rate limiting and the cache are in-process; use a shared store behind multiple workers or a reverse proxy, and note the limiter keys on the socket peer address.
 - Injection detection is pattern-based and incomplete by nature; it is a signal, not a defence. The defence is that user text cannot change the policy.
-- PII redaction is regular-expression based and will miss names and free-text identifiers.
-- Quantum content is written for the state of knowledge listed in `docs/EVIDENCE.md` and ages quickly.
+- Medical-input detection and PII redaction are regular-expression based: they miss names without titles, free-text descriptions that identify someone indirectly, and anything without a pattern. They do not make arbitrary text anonymous.
+- Free-text risk classification is keyword-based and deliberately conservative (it can over-restrict).
+- Quantum and regulatory content is written for the state of knowledge in `docs/EVIDENCE.md` and ages quickly.
+- Live Gemini behaviour (prompt quality, schema acceptance, real latency) is unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.

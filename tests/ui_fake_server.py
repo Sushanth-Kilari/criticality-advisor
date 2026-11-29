@@ -9,5 +9,13 @@ from app.config import Settings
 from app.main import create_app
 from tests.test_service import FakeGateway
 
-app = create_app(Settings(_env_file=None, GEMINI_API_KEY="placeholder-key-for-ui-test", GEMINI_MODEL="ui-test-double",
-                          cache_ttl_seconds=0, rate_limit_per_minute=600), FakeGateway())
+app = create_app(
+    Settings(
+        _env_file=None,
+        GEMINI_API_KEY="placeholder-key-for-ui-test",
+        GEMINI_MODEL="ui-test-double",
+        cache_ttl_seconds=0,
+        rate_limit_per_minute=600,
+    ),
+    FakeGateway(),
+)

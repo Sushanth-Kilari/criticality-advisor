@@ -8,7 +8,8 @@ experimental results, theory, regulation and opinion are never blurred together.
 
 from __future__ import annotations
 
-from typing import Iterable, Literal
+from collections.abc import Iterable
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -18,6 +19,7 @@ SourceKind = Literal[
     "peer_reviewed_perspective",
     "peer_reviewed_theory",
     "preprint",
+    "working_paper",
     "regulatory_guidance",
     "law_or_regulation",
     "standard_or_framework",
@@ -60,9 +62,9 @@ SOURCES: tuple[Source, ...] = (
     _s(
         id="nist-ai-rmf",
         title="Artificial Intelligence Risk Management Framework (AI RMF 1.0), NIST AI 100-1",
-        authors="NIST",
+        authors="Tabassi (NIST)",
         venue="NIST",
-        date="2023-01",
+        date="2023-01-26",
         url="https://www.nist.gov/itl/ai-risk-management-framework",
         doi="10.6028/NIST.AI.100-1",
         kind="standard_or_framework",
@@ -73,7 +75,7 @@ SOURCES: tuple[Source, ...] = (
     ),
     _s(
         id="nist-genai-profile",
-        title="AI RMF Generative AI Profile, NIST AI 600-1",
+        title="Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile (NIST AI 600-1)",
         authors="NIST",
         venue="NIST",
         date="2024-07-26",
@@ -86,28 +88,29 @@ SOURCES: tuple[Source, ...] = (
         topics=("ecommerce", "medical", "security"),
     ),
     _s(
-        id="owasp-llm-2025",
-        title="OWASP Top 10 for LLM Applications 2025 (LLM01 Prompt Injection, LLM06 Excessive Agency)",
+        id="owasp-llm-2026",
+        title="OWASP Top 10 for LLM Applications 2026",
         authors="OWASP GenAI Security Project",
         venue="OWASP",
-        date="2025",
-        url="https://genai.owasp.org/llm-top-10/",
+        date="2026",
+        url="https://genai.owasp.org/top-10-for-llm-applications-2026/",
         kind="standard_or_framework",
-        key_finding="Ranks prompt injection first and excessive agency sixth. OWASP says fool-proof prevention is unclear and advises constraining model behaviour, least-privilege access, authorization enforced outside the model and human approval for high-risk actions.",
-        limitations="Community consensus list, not an empirical study. The site also lists a newer 2026 edition that was not reviewed here.",
-        relevance="Justifies enforcing permissions and approvals in code rather than in the prompt.",
+        key_finding="Lists ten risks: LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling. For prompt injection it says no reliable prevention exists today, so defence is architectural: least privilege, schema-validated output, deterministic policy checks at execution and human confirmation for privileged or irreversible actions. For excessive agency it recommends minimal tools and permissions, authorization enforced outside the LLM and user approval for high-impact actions.",
+        limitations="A community consensus list, not an empirical study. The page states no publication date or version number. Categories were renumbered from the 2025 edition (for example Excessive Agency moved from LLM06 to LLM03 and Improper Output Handling from LLM05 to LLM10), so IDs from the two editions must not be mixed. The category pages were read through a summarising fetch, not verbatim.",
+        relevance="Threat mapping for this application (docs/ARCHITECTURE.md), including what it does not cover.",
         topics=("ecommerce", "medical", "security"),
     ),
     _s(
         id="greshake-2023",
-        title="Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
-        authors="Greshake et al.",
-        venue="ACM AISec 2023 (arXiv:2302.12173)",
-        date="2023-05",
-        url="https://arxiv.org/abs/2302.12173",
+        title="Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+        authors="Greshake, Abdelnabi, Mishra, Endres, Holz and Fritz",
+        venue="Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23), pp. 79-90",
+        date="2023-11-26",
+        url="https://doi.org/10.1145/3605764.3623985",
+        doi="10.1145/3605764.3623985",
         kind="peer_reviewed_experiment",
-        key_finding="Introduces indirect prompt injection: instructions hidden in retrieved content can hijack LLM-integrated applications, demonstrated on real systems; retrieval blurs the line between data and instructions.",
-        limitations="Demonstrations on specific 2023 products; attack success rates vary by model and defences.",
+        key_finding="Introduces indirect prompt injection: instructions planted in content that an LLM-integrated application later retrieves can hijack it, demonstrated on real systems; retrieval blurs the line between data and instructions.",
+        limitations="Bibliographic record confirmed through Crossref; the ACM page blocked automated access, so the finding is from the arXiv abstract. Demonstrations on specific 2023 products; success rates vary by model and defences.",
         relevance="Why all user and external text is treated as untrusted data and why actions are gated outside the model.",
         topics=("ecommerce", "medical", "security"),
     ),
@@ -141,13 +144,28 @@ SOURCES: tuple[Source, ...] = (
         id="brynjolfsson-2025",
         title="Generative AI at Work",
         authors="Brynjolfsson, Li and Raymond",
-        venue="Quarterly Journal of Economics 140(2), 889-942 (NBER w31161)",
-        date="2025",
-        url="https://www.nber.org/papers/w31161",
+        venue="Quarterly Journal of Economics 140(2), 889-942 (published version)",
+        date="2025-02-04",
+        url="https://doi.org/10.1093/qje/qjae044",
+        doi="10.1093/qje/qjae044",
         kind="peer_reviewed_experiment",
-        key_finding="In a study of 5,172 customer-support agents at one firm, AI assistance raised issues resolved per hour by about 14% on average and about 34% for novice workers, with little effect for the most experienced.",
-        limitations="One company and one software-support setting; productivity measured with a human agent in the loop. Not evidence for fully autonomous support.",
+        key_finding="Published QJE version: in a study of 5,172 customer-support agents, access to a generative-AI assistant raised issues resolved per hour by 15% on average. Less experienced and lower-skilled workers improved both speed and quality (about 30% in the article's introduction), while the most experienced and highest-skilled workers saw small gains in speed and small declines in quality.",
+        limitations="One firm and one software-support setting, with a human agent in the loop: not evidence for autonomous support. Bibliographic record confirmed through Crossref; the 5,172 and 15% figures were read from the publisher page through a summarising fetch, and the 30% comes from the introduction (not the abstract), so verify against the paper before quoting. Do not combine these figures with the working paper's (see brynjolfsson-nber-2023).",
         relevance="Evidence for productivity gains from AI-assisted (not autonomous) customer support.",
+        topics=("ecommerce",),
+    ),
+    _s(
+        id="brynjolfsson-nber-2023",
+        title="Generative AI at Work (NBER Working Paper 31161)",
+        authors="Brynjolfsson, Li and Raymond",
+        venue="NBER Working Paper 31161 (issued April 2023, revised November 2023)",
+        date="2023-04",
+        url="https://www.nber.org/papers/w31161",
+        doi="10.3386/w31161",
+        kind="working_paper",
+        key_finding="Working-paper version: 5,179 customer-support agents; productivity (issues resolved per hour) up 14% on average, including a 34% improvement for novice and low-skilled workers, with minimal impact on experienced and highly skilled workers.",
+        limitations="A non-peer-reviewed earlier version whose numbers differ from the published article (5,172 agents, 15% average). Kept only to document the difference; cite the QJE version (brynjolfsson-2025). The page does not say which revision its abstract matches.",
+        relevance="Shows how headline figures changed between the working paper and the published version.",
         topics=("ecommerce",),
     ),
     # ---- Medical -----------------------------------------------------------------------
@@ -179,15 +197,15 @@ SOURCES: tuple[Source, ...] = (
     ),
     _s(
         id="eu-ai-act-2024",
-        title="Regulation (EU) 2024/1689 (Artificial Intelligence Act), incl. Article 6 / Annex I and Article 14 (human oversight)",
-        authors="European Union",
-        venue="Regulation (EU) 2024/1689",
-        date="2024-06-13",
-        url="https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
+        title="Regulation (EU) 2024/1689 (AI Act): regulatory framework and application timeline",
+        authors="European Union / European Commission",
+        venue="Regulation (EU) 2024/1689; Commission AI Act page (last updated 27 November 2026); AI Act Service Desk",
+        date="2026-11-27",
+        url="https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
         kind="law_or_regulation",
-        key_finding="AI that is, or is a safety component of, a regulated product such as a medical device can be high-risk; high-risk systems must be designed so people can effectively oversee them, including staying alert to automation bias and overriding outputs (Article 14).",
-        limitations="Application dates for high-risk obligations were reported as changing under a later amendment and could not be independently confirmed here; check the current schedule before relying on any date. The EUR-Lex page was not machine-readable during research, so article content rests on secondary summaries.",
-        relevance="Regulatory expectation of effective human oversight for high-risk medical AI.",
+        key_finding="Entered into force on 1 August 2024 and became applicable on 2 August 2026 with exceptions: prohibited practices and AI literacy since 2 February 2025; obligations for general-purpose AI models since 2 August 2025; high-risk systems in the Annex III areas from 2 December 2027; high-risk AI embedded in products regulated under Annex I from 2 August 2028 (dates as changed by the AI Omnibus, which the Commission page says entered into force on 27 July 2026). Annex I Section A lists the Medical Devices Regulation (EU) 2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746, so AI that is a medical device or a safety component of one follows the Annex I route, while Annex III covers listed use areas. Article 14 requires high-risk systems to be designed so people can effectively oversee them and stay aware of automation bias.",
+        limitations="The Commission page, and the Service Desk's Annex I, Article 14 and timeline pages, were read; Article 6 (the classification rule) could not be read (rate-limited) and the Official Journal text of the AI Omnibus was not opened. Whether a given medical AI is high-risk depends on intended purpose and device classification; administrative tools usually are not. General-purpose-AI obligations fall mainly on model providers, not on an application built on their model. Not legal advice.",
+        relevance="Regulatory expectation of effective human oversight, and why not all medical AI has the same classification.",
         topics=("medical", "ecommerce"),
     ),
     _s(
@@ -205,15 +223,15 @@ SOURCES: tuple[Source, ...] = (
     ),
     _s(
         id="india-dpdp-2023",
-        title="Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025 (India)",
-        authors="Government of India (MeitY)",
-        venue="Act of Parliament; Rules notified 2025-11-13",
-        date="2023-08",
-        url="https://www.meity.gov.in/data-protection-framework",
-        kind="law_or_regulation",
-        key_finding="Allows processing of personal data on consent or listed legitimate uses, requires notice, and puts breach-reporting and safeguard duties on data fiduciaries; the Rules phase in obligations over time.",
-        limitations="Secondary summaries disagree on exactly which provisions are in force today; the Act does not set a separate tier for health data. Confirm current status with the official gazette. The summary above rests on law-firm and consultancy analyses; the MeitY page link itself was not opened during research.",
-        relevance="Data minimisation and consent expectations for an India-based deployment.",
+        title="DPDP Rules, 2025 Notified (official PIB explainer on the Digital Personal Data Protection Act, 2023)",
+        authors="Press Information Bureau, Government of India",
+        venue="PIB explainer dated 17 November 2025 (Act enacted 11 August 2023)",
+        date="2025-11-17",
+        url="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf",
+        kind="regulatory_guidance",
+        key_finding="The official PIB explainer says Parliament enacted the Act on 11 August 2023, that the Rules were notified on 14 November 2025 (several law-firm summaries give a Gazette date of 13 November 2025), that together they give full effect to the Act, and that the Rules introduce an eighteen-month period for phased compliance. Secondary summaries describe the phasing as: Rules 1, 2 and 17-21 (title, definitions, Data Protection Board) immediately; Rule 4 (consent managers) after one year (mid-November 2026); and Rules 3, 5-16, 22 and 23 (notice, consent, security safeguards, breach duties and others) after eighteen months (about 13-14 May 2027).",
+        limitations="The Gazette notification and the MeitY pages could not be read (automated access was blocked), so the per-rule phasing and exact dates rest on law-firm summaries that differ by a day (13 or 14 November 2025; one gives 12 May 2027 for the end of the eighteen-month period). Confirm in the Gazette before relying on any date. At the time of writing (29 November 2026) the consent-manager tranche should be in force and the main obligations should not yet be. This project makes no DPDP-compliance claim.",
+        relevance="Data-minimisation and consent expectations for an India-based deployment, and an honest statement of what was verified.",
         topics=("medical", "ecommerce"),
     ),
     _s(
@@ -370,18 +388,44 @@ SOURCES: tuple[Source, ...] = (
         topics=("quantum",),
     ),
     _s(
-        id="google-echoes-2025",
+        id="google-echoes-nature-2025",
         title="Observation of constructive interference at the edge of quantum ergodicity",
         authors="Google Quantum AI and collaborators",
-        venue="Nature 646, 825-830",
-        date="2025-10",
+        venue="Nature 646(8086), 825-830",
+        date="2025-10-22",
         url="https://www.nature.com/articles/s41586-025-09526-6",
         doi="10.1038/s41586-025-09526-6",
         kind="peer_reviewed_experiment",
-        key_finding="Reported the 'Quantum Echoes' (out-of-time-order correlator) experiment; Google states it ran about 13,000 times faster than the best classical algorithm on a leading supercomputer and is verifiable on another quantum computer.",
-        limitations="A physics measurement of a specific quantity; the speedup figure is the vendor's estimate, and the molecular proof-of-principle (15 and 28 atoms) was not a commercially useful result. Independent classical-simulation challenges may follow.",
-        relevance="Current best claim of a verifiable quantum advantage, and its narrow, non-business scope.",
+        key_finding="Measures second-order out-of-time-order correlators (OTOC(2)) on a superconducting quantum processor and finds they stay sensitive to the underlying dynamics at long times; a phase-randomising protocol reveals constructive interference between Pauli strings, which the authors say gives OTOC(2) a high degree of classical simulation complexity. They add a Hamiltonian-learning example and conclude this indicates a viable path to practical quantum advantage.",
+        limitations="Read from the abstract (via OpenAlex); the full text was behind a login. The experimental subject is a many-body physics observable, not a molecule and not a business task. 'A viable path to practical quantum advantage' is the authors' conclusion, not a demonstration of one. The abstract states no speed-up figure: the 13,000x number comes from Google's blog (google-echoes-blog-2025).",
+        relevance="The peer-reviewed core of the 'Quantum Echoes' result and its narrow, non-commercial scope.",
         topics=("quantum",),
+    ),
+    _s(
+        id="google-echoes-blog-2025",
+        title="Our Quantum Echoes algorithm is a big step toward real-world applications for quantum computing",
+        authors="Google (Neven and Smelyanskiy); companion Google Research post by Mi and Kechedzhi",
+        venue="Google keyword blog (vendor announcement)",
+        date="2025-10-22",
+        url="https://blog.google/innovation-and-ai/technology/research/quantum-echoes-willow-verifiable-quantum-advantage/",
+        kind="vendor_announcement",
+        key_finding="Announces the Quantum Echoes (OTOC) algorithm on the Willow chip, claiming it runs 13,000 times faster than the best classical algorithm on a leading supercomputer and is 'verifiable' because another quantum computer of similar quality should reproduce the result. The companion Google Research post says the figure compares roughly 2 hours on Willow with a classical cost estimated at 13,000 times longer, after red-teaming with nine classical simulation algorithms. It also describes a separate NMR proof-of-principle on two molecules (15 and 28 atoms) with UC Berkeley and says that work is 'not yet beyond classical'.",
+        limitations="A vendor announcement, not peer review. The 13,000x figure is Google's own estimate for a benchmark observable (second-order OTOC on up to about 65 qubits): not a measured classical run, and not a speed-up for molecular simulation or drug discovery. The two posts give slightly different qubit counts (105, 103 and 65). No independent classical-simulation challenge was found or read.",
+        relevance="What the vendor claims, kept separate from the peer-reviewed paper and from the molecular work.",
+        topics=("quantum",),
+    ),
+    _s(
+        id="zhang-nmr-2025",
+        title="Quantum computation of molecular geometry via many-body nuclear spin echoes",
+        authors="Zhang et al. (Google Quantum AI and collaborators)",
+        venue="arXiv:2510.19550 (preprint)",
+        date="2025-10-22",
+        url="https://arxiv.org/abs/2510.19550",
+        kind="preprint",
+        key_finding="Measures OTOCs by NMR on two organic molecules in a nematic liquid crystal (toluene and 3',5'-dimethylbiphenyl), uses them to augment molecular-dynamics models and estimate toluene's mean ortho-meta H-H distance and the mean dihedral angle of 3',5'-dimethylbiphenyl with accuracy and precision similar to independent spectroscopic measurements, and simulates the molecular OTOCs on the Willow processor with root-mean-square error 0.05 using zero-noise extrapolation.",
+        limitations="A preprint (announced as to be submitted for peer review). The quantum processor simulates NMR data that was measured separately, and Google's own research post says this demonstration is not yet beyond classical, so it is a proof of principle: not a commercially useful structure-determination or drug-discovery result.",
+        relevance="Shows what the molecular 'Quantum Echoes' demonstration actually is.",
+        topics=("quantum", "medical"),
     ),
     _s(
         id="blekos-qaoa-2024",
@@ -398,16 +442,17 @@ SOURCES: tuple[Source, ...] = (
         topics=("quantum", "ecommerce"),
     ),
     _s(
-        id="maxcut-benchmark-2024",
-        title="Benchmarking Quantum Optimization for the Maximum-Cut Problem on a Superconducting Quantum Computer",
-        authors="See arXiv listing",
-        venue="arXiv:2404.17579 (preprint)",
-        date="2024-04",
-        url="https://arxiv.org/abs/2404.17579",
-        kind="preprint",
-        key_finding="Compares QAOA on superconducting hardware with strong classical solvers on MaxCut and reports that a classical greedy solver outperforms QAOA at depth p=2.",
-        limitations="Preprint; one problem family and one device; says nothing about future hardware.",
-        relevance="Concrete experimental benchmark against classical baselines for quantum optimisation.",
+        id="dupont-maxcut-2025",
+        title="Benchmarking quantum optimization for the maximum-cut problem on a superconducting quantum computer",
+        authors="Dupont, Sundar, Evert, Bernal Neira, Peng, Jeffrey and Hodson",
+        venue="Physical Review Applied 23, 014045 (arXiv:2404.17579)",
+        date="2025-01-22",
+        url="https://doi.org/10.1103/PhysRevApplied.23.014045",
+        doi="10.1103/PhysRevApplied.23.014045",
+        kind="peer_reviewed_experiment",
+        key_finding="Runs a hybrid quantum-classical algorithm inspired by semidefinite-programming approaches on a superconducting quantum computer, using problem structure to handle 3-regular MaxCut instances of up to several thousand variables over thousands of random instances, with an average approximation ratio of 99%. Compared with Gurobi, simulated annealing and the Burer-Monteiro algorithm, the approach is reported as competitive against Gurobi but short of the other classical heuristics on a projected 100-qubit machine; the authors discuss routes to close the gap and the prospect of a practical speedup.",
+        limitations="Read from the journal and arXiv abstracts only (full text is paywalled; the arXiv v2 abstract matches the published article). The large-scale comparison is a run-time projection for a hypothetical 100-qubit machine rather than a measured large-scale hardware run; one problem family and one hardware platform; a future speedup is stated as a prospect, not shown.",
+        relevance="A concrete benchmark of a hybrid quantum optimisation method against strong classical solvers.",
         topics=("quantum", "ecommerce"),
     ),
     _s(
@@ -426,15 +471,30 @@ SOURCES: tuple[Source, ...] = (
     ),
     _s(
         id="wang-qml-review-2024",
-        title="A comprehensive review of Quantum Machine Learning: from NISQ to Fault Tolerance",
-        authors="See arXiv listing",
-        venue="arXiv:2401.11351 (preprint)",
-        date="2024-01",
-        url="https://arxiv.org/abs/2401.11351",
-        kind="preprint",
-        key_finding="Survey of quantum machine learning spanning NISQ-era variational approaches and fault-tolerant algorithms.",
-        limitations="Preprint survey; its detailed claims were not individually re-checked here.",
-        relevance="Broad overview of QML approaches and their requirements.",
+        title="A comprehensive review of quantum machine learning: from NISQ to fault tolerance",
+        authors="Wang and Liu",
+        venue="Reports on Progress in Physics 87(11), 116402",
+        date="2024-10-15",
+        url="https://doi.org/10.1088/1361-6633/ad7f69",
+        doi="10.1088/1361-6633/ad7f69",
+        kind="peer_reviewed_review",
+        key_finding="A review of quantum machine learning concepts for NISQ and fault-tolerant hardware, presented by the authors as comprehensive and unbiased; it reports no new data.",
+        limitations="A review: breadth does not make individual algorithms practical, and it predates the 2026 experimental survey (rivas-qml-survey-2026). Read from the publisher's abstract page.",
+        relevance="Broad overview of QML approaches and their hardware requirements.",
+        topics=("quantum",),
+    ),
+    _s(
+        id="rivas-qml-survey-2026",
+        title="Quantum Machine Learning: An Experimental Survey",
+        authors="Rivas, Resto, Rodriguez, Dajani and Alzahrani",
+        venue="Quantum Reports 8(4), 123 (MDPI)",
+        date="2026-11-12",
+        url="https://doi.org/10.3390/quantum8040123",
+        doi="10.3390/quantum8040123",
+        kind="peer_reviewed_review",
+        key_finding="A bounded critical survey of 107 experimental QML studies first released from 2024 to 6 August 2026 (searched in arXiv, IEEE Xplore and the ACM Digital Library, reported following PRISMA 2020), using a Quantum AI Stack framework, seven weighted appraisal criteria and a five-level maturity model. It finds that the best-corroborated evidence (quantum feature learning, quantum neural networks, hybrid quantum AI, quantum optimisation) mostly establishes parity with classical methods rather than advantage, that no capability is deployable, that surviving benefits are narrow and study-specific, and that null or negative findings occur at every level of evidence quality.",
+        limitations="Read from the abstract only (the publisher page blocked automated access; the abstract came via OpenAlex). A bounded keyword-search survey of three databases dominated by recent studies of mixed quality; its maturity levels are described as provisional because inter-rater agreement was limited. Parity so far is not a proof that quantum advantage is impossible.",
+        relevance="The most recent independent look at the QML evidence base; supports 'parity, not advantage, and not deployable'.",
         topics=("quantum",),
     ),
     _s(
@@ -473,7 +533,10 @@ SOURCES: tuple[Source, ...] = (
         url="https://ai.google.dev/gemini-api/docs/structured-output",
         kind="official_documentation",
         key_finding="Gemini can constrain responses to a JSON Schema (e.g. generated from Pydantic), but schema conformance does not guarantee the values are semantically correct, so application-side validation is still required.",
-        limitations="Supported schema subset varies by model.",
+        limitations=(
+            "The supported JSON Schema subset varies by model and SDK version, so a schema one model accepts may be rejected by another. "
+            "This project verified the schemas only up to the network boundary (the real LangChain client builds them); no live Gemini call was run."
+        ),
         relevance="Why output is validated again server-side after Gemini's schema enforcement.",
         topics=("implementation",),
     ),
@@ -493,7 +556,8 @@ SOURCES: tuple[Source, ...] = (
 )
 
 _BY_ID: dict[str, Source] = {s.id: s for s in SOURCES}
-assert len(_BY_ID) == len(SOURCES), "duplicate source id"
+if len(_BY_ID) != len(SOURCES):  # explicit raise: an assert would vanish under `python -O`
+    raise RuntimeError("duplicate source id")
 
 
 def get_source(source_id: str) -> Source:
@@ -522,8 +586,5 @@ def evidence_block(*topics: Topic) -> str:
     """Compact, trusted evidence list for the prompt (ids the model may cite)."""
     lines = []
     for s in sources_for(*topics):
-        lines.append(
-            f'<source id="{s.id}" kind="{s.kind}" cite="{s.short}">'
-            f"{s.key_finding} LIMITATION: {s.limitations}</source>"
-        )
+        lines.append(f'<source id="{s.id}" kind="{s.kind}" cite="{s.short}">{s.key_finding} LIMITATION: {s.limitations}</source>')
     return "\n".join(lines)

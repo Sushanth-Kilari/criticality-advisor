@@ -1,0 +1,44 @@
+# Notes for Claude Code: criticality-advisor
+
+Hackathon app ("Automate your prompts with Gemini LLMs"). Read `README.md` and `docs/ARCHITECTURE.md` first.
+
+## Commands
+```powershell
+.\.venv\Scripts\python.exe -m pytest                 # everything that needs no API key (includes the browser smoke tests if a browser exists)
+.\.venv\Scripts\python.exe -m pytest -m "not browser"
+.\.venv\Scripts\python.exe -m pytest -m live         # live Gemini smoke tests (needs GEMINI_API_KEY)
+.\.venv\Scripts\python.exe -m ruff check . ; .\.venv\Scripts\python.exe -m ruff format --check .
+node --check app/static/app.js
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python scripts/export_evidence.py                    # regenerate docs/EVIDENCE.md after editing app/sources.py
+python scripts/verify_citations.py                   # DOIs vs Crossref (network)
+```
+
+## Git workflow rules (the repository owner controls all Git operations)
+1. **Never push automatically.** Give the owner the push commands; the owner runs them.
+2. **Never commit automatically.** Prepare changes and recommend a commit message; commit only when the owner explicitly asks in that message.
+3. **Never rewrite Git history without permission.** No `--amend`, `rebase`, `reset`, `filter-repo`, force-push or other destructive operation unless the owner explicitly authorizes that specific operation.
+4. **Never manually add Claude co-author trailers.** No `Co-Authored-By: Claude`, no `noreply@anthropic.com`, no `Claude-Session:` trailer, no "Generated with Claude Code" line in commits, PR descriptions or files.
+5. **Always inspect the commit message before recommending a push**, and check outgoing commits for those markers (see below). If any is found, stop and report it; never silently rewrite history.
+6. **Keep the Git author identity configured to the actual repository owner** (`user.name` / `user.email` as already configured). Never use a fake identity, a fabricated email or someone else's GitHub identity.
+
+Read-only Git commands (`status`, `diff`, `log`, `show`, `config --get`) are fine.
+
+Pre-push check the owner (or Claude, read-only) can run:
+```powershell
+git log origin/main..HEAD --format=%B | Select-String -Pattern 'Co-Authored-By','noreply@anthropic.com','Claude-Session','Generated with Claude Code'
+```
+(For a first push, when `origin/main` does not exist yet, use `git log --format=%B`.) No output means clean.
+
+Also before the first push, scan the history itself for key-shaped test values (early local commits contain some; see the audit notes): `git log -p --all | Select-String -Pattern 'AIza[0-9A-Za-z_-]{20,}'`. If anything matches, stop and report it; the owner decides how to clean history.
+
+## Project rules
+- Safety decisions live in code (`app/policy.py`, `app/safety.py`); prompts only explain. Never let model output change a ceiling, prohibition or approval.
+- **One approval rule.** `policy.approval_roles_for_band` is used by both `policy.evaluate` and `policy.authorize_action`. Never add a second definition; the gate must never be looser than the policy (`tests/test_core.py` enforces it). The action gate is a simulation: never present caller-supplied approvals as verified identities, and never add real payment or refund execution.
+- **Medical module:** built-in synthetic scenarios and generic task descriptions only. Patient-identifying or record-style text is rejected before any model call (`app/medical_input.py`); never weaken that for usability, and never claim regex redaction makes text anonymous. Never allow autonomous diagnosis, prescribing, treatment selection or final triage.
+- **Money:** amounts keep their currency (`app/money.py`); never treat INR, EUR, GBP or an unknown currency as USD. `ActionRequest.amount_usd` is USD-only.
+- **Gemini errors:** classify retryable faults for BOTH `httpx2` (the google-genai default) and `httpx` exception namespaces; test with the real client against a local server (`tests/test_gemini_transport.py`), never with invented exception names. Repair diagnostics must stay value-free (`llm.validation_diagnostics`).
+- Cite only ids in `app/sources.py`; after editing it run `python scripts/export_evidence.py` and `python scripts/verify_citations.py`. Keep the QJE and NBER versions of a study separate. Bump `PROMPT_VERSION` in `app/prompts.py` when prompt text changes.
+- **No secrets, and no key-shaped literals even in tests.** Generate fake keys at runtime (`tests/conftest.py::fake_google_key`). Keys come only from `.env` (git-ignored). `tests/test_secret_scan.py` scans the whole repo including tests.
+- When editing files from a shell, write regex-heavy files with the file-writing tool, not a shell heredoc: backslash sequences such as `\b` can be silently mangled.
+- Be honest about what is verified: the live Gemini path has not been exercised unless a key was available.
