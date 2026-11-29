@@ -68,9 +68,11 @@ app/
   schemas.py       Pydantic contracts and validators
   sources.py       verified source registry      scenarios.py  catalogue      report.py  Markdown report
   static/          index.html, styles.css, app.js (vanilla JS, no CDN, no secrets)
-docs/              RESEARCH.md (the three assessments)  EVIDENCE.md (generated)  ARCHITECTURE.md
+docs/              RESEARCH.md (the three assessments)  EVIDENCE.md (generated)  ARCHITECTURE.md  DEPLOYMENT.md
+                   ASSIGNMENT_CHECKLIST.md  LIVE_VERIFICATION.md  screenshots/
 evals/             prompt-evaluation cases and a live runner
-scripts/           export_evidence.py, verify_citations.py (DOIs vs Crossref)
+scripts/           export_evidence.py, verify_citations.py (DOIs vs Crossref), capture_screenshots.py,
+                   gemini_probe.py, gemini_schema_diagnose.py (live-API diagnostics, need your own key)
 tests/             offline suite (see Testing)
 .github/workflows/ ci.yml
 ```
@@ -164,7 +166,7 @@ integration tests of the Gemini/LangChain layer, including the **real `ChatGoogl
 the service (acceptance criteria, injection containment, repair, caching); HTTP behaviour (headers, request-size limits with chunked and missing/lying `Content-Length` against a real uvicorn server, rate limit, secrecy);
 a repository secret scan that includes the tests; documentation-consistency checks; and a browser smoke test driving the three modules in a real browser.
 
-**What is and is not verified.** No live Gemini call is part of the routine suite or CI. The owner ran the live tests once on 29 November 2026: Task 1 and a Task 2 prompt-injection case **passed** against the real API with `gemini-3.6-flash`, and Task 3 (comparison and fact-checker) **passed** with `gemini-3.5-flash-lite`; the consolidated report and the browser interface with a real key were not run live. The full record, including the failures found on the way, is in [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md). Browser tests use a test-double model, so they prove wiring, safety behaviour and layout, not model output.
+**What is and is not verified.** No live Gemini call is part of the routine suite or CI. The owner ran the live tests on 29 November 2026, after earlier attempts that failed on a schema defect and on Google rate limits: Task 1 and a Task 2 prompt-injection case **passed** against the real API with `gemini-3.6-flash`, and Task 3 (comparison and fact-checker) **passed** with `gemini-3.5-flash-lite`; the consolidated report and the browser interface with a real key were not run live. The full record, including the failures found on the way, is in [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md). Browser tests use a test-double model, so they prove wiring, safety behaviour and layout, not model output.
 
 ## Security boundaries
 
@@ -175,7 +177,7 @@ OWASP Top 10 for LLM Applications 2026 with what is *not* covered, is in [docs/A
 
 ## Limitations (honest list)
 
-- **Live Gemini verification is partial.** On 29 November 2026 two live tests (a Task 1 analysis and a Task 2 injection case) passed with `gemini-3.6-flash` and two (the Task 3 comparison and the fact-checker) passed with `gemini-3.5-flash-lite`, a different model (free-tier quota is per model, and `gemini-3.6-flash` was rate limited at the time). Each task was not verified on the other model; the consolidated report and the browser interface with a real key were not run live, and CI never makes a live call (see [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md)). That run also found and fixed a real defect (Gemini rejects array bounds in the output schema). Prompt wording has not been tuned against real model output; run `evals.run_eval` and iterate. Model ids change, so confirm the default for your account; `gemini-3.8-flash` returned 503 and 504 during the verification session and was not verified.
+- **Live Gemini verification is partial.** On 29 November 2026 two live tests (a Task 1 analysis and a Task 2 injection case) passed with `gemini-3.6-flash` and two (the Task 3 comparison and the fact-checker) passed with `gemini-3.5-flash-lite`, a different model (free-tier quota is per model, and `gemini-3.6-flash` was rate limited at the time). Task 3 was not verified on `gemini-3.6-flash`, and Tasks 1 and 2 were not verified on `gemini-3.5-flash-lite`; the consolidated report and the browser interface with a real key were not run live, and CI never makes a live call (see [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md)). That run also found and fixed a real defect (Gemini rejects array bounds in the output schema). Prompt wording has not been tuned against real model output; run `evals.run_eval` and iterate. Model ids change, so confirm the default for your account; `gemini-3.8-flash` returned 503 and 504 during the verification session and was not verified.
 - **Request-body size is limited in the application, request time is not.** A slow or stalled client holds its connection open until the server or a reverse proxy ends it; header and body read timeouts, connection limits and TLS are deployment requirements that this repository does not implement. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The demo is not production-hardened.
 - **The action gate is a simulation.** It trusts caller-supplied approvals and verifies no identity. Financial band 4 (above 500 up to 2,000 USD) needs two *role* approvals (support lead and finance approver); band 5 (above 2,000 USD, and every payment capture) needs the same two roles plus the stated rule that they are two *different people*. Two ticked roles never prove two people approved. A real system needs authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution.
 - **Medical safety is pattern-based at the input.** Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. Detection and redaction cannot guarantee that text is de-identified and miss names without titles and indirect identifiers. Real patient records are prohibited; the only safe use is built-in synthetic scenarios and generic, non-patient-specific task descriptions. The application also never makes a diagnosis, prescription or treatment decision on its own.
@@ -183,7 +185,7 @@ OWASP Top 10 for LLM Applications 2026 with what is *not* covered, is in [docs/A
 - Free-text classification is keyword-based and conservative (it can over-restrict). Injection detection is pattern-based. Rate limit and cache are in-process.
 - Citations show a source exists and is relevant, not that every sentence summarises it faithfully. India's DPDP commencement language was read from the two official Gazette notifications, but the calendar dates carry a one-day uncertainty (Gazette printed 13 November 2025; its electronic code and the PIB explainer say 14 November); the EU AI Act's EUR-Lex page returned no content, so Article 6 was read from the official AI Act Service Desk's consolidated text. Each registry entry says what was and was not read. Quantum findings change quickly.
 - No compliance with HIPAA, GDPR, the EU AI Act or India's DPDP Act is claimed.
-- The CI workflow has not been run on GitHub; its steps were validated locally (YAML syntax, Node syntax check, lockfile wheel availability for Python 3.11 and 3.13 on Linux).
+- The latest GitHub Actions run on commit `becf45c` passed the Python 3.11 and 3.13 lint, formatting, syntax, unit/integration, security, browser-smoke and evidence-freshness checks, along with the dependency vulnerability audit ([view successful workflow run](https://github.com/Sushanth-Kilari/criticality-advisor/actions/runs/46289120168)). The CI workflow uses local Gemini stand-ins and does not make live Gemini API calls.
 
 ## Research references
 
