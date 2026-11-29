@@ -143,4 +143,4 @@ limits, request buffering); they are not implemented in this repository, so the 
 - Medical-input detection and PII redaction are regular-expression based: they miss names without titles, free-text descriptions that identify someone indirectly, and anything without a pattern. They do not make arbitrary text anonymous.
 - Free-text risk classification is keyword-based and deliberately conservative (it can over-restrict).
 - Quantum and regulatory content is written for the state of knowledge in `docs/EVIDENCE.md` and ages quickly.
-- Live Gemini behaviour is only partly measured: Task 1 and a Task 2 injection case passed live on `gemini-3.6-flash` (`docs/LIVE_VERIFICATION.md`); prompt quality, Task 3 and per-call latency are unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.
+- Live Gemini behaviour is only partly measured: Task 1 and a Task 2 injection case passed live on `gemini-3.6-flash`, and Task 3 on `gemini-3.5-flash-lite` (`docs/LIVE_VERIFICATION.md`); prompt quality and per-call latency are unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.

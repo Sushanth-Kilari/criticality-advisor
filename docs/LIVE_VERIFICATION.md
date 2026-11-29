@@ -15,6 +15,20 @@ owner's own terminal and is not stored anywhere in the repository.
 | 5 | Fix: `app/llm.py::gemini_json_schema` removes array bounds from the request; the reply is still validated against the full Pydantic model (`tests/test_gemini_schema.py`) | Offline suite green |
 | 6 | `pytest -m live` with `GEMINI_MODEL=gemini-3.6-flash` | **2 passed in 219.81 s (3 min 40 s).** |
 
+## Task 3 on the same day (failed on `gemini-3.6-flash` for quota reasons, passed on `gemini-3.5-flash-lite`)
+
+| Step | Command | Result |
+|---|---|---|
+| 7 | `pytest -m live -k quantum` (comparison and fact-check) | **2 failed**: HTTP 503 (service unavailable) on the level requests, then 503 and one 429 on the fact-check. Retried, then the application's safe error was returned. No 400 and no validation error, so no schema or prompt problem was shown, but no answer was produced either. |
+| 8 | `pytest -m live -k fact_check`, about two minutes later | **1 failed**: HTTP 429 (rate limit or quota) three times in 6 seconds. Most likely the free-tier limit after many live requests that day. |
+
+| 9 | `python scripts/gemini_probe.py gemini-3.6-flash` (tiny request) | **Failed: HTTP 429** after a wait of a few minutes. Quota for that model stayed exhausted. |
+| 10 | `GEMINI_MODEL=gemini-3.5-flash-lite`, `pytest -m live -k fact_check` | **1 passed in 3.51 s** |
+| 11 | same model, `pytest -m live -k comparison` | **1 passed in 6.80 s** |
+| 12 | same model, `pytest -m live -k comparison` again | **1 passed in 13.36 s** |
+
+Steps 7 to 9 produced no model answer; they were Google-side capacity or quota responses, not evidence about the Task 3 code. Steps 10 to 12 are the evidence: with `gemini-3.5-flash-lite` the real model returned three analyses (low, medium, high) with exactly five comparisons each, every cited source id inside the verified registry, and the fixed maturity caveat present; and the fact-check did not endorse the exaggerated claim "Quantum computers will replace LLMs next year". Quota is counted per model, which is why the lite model answered while `gemini-3.6-flash` was rate limited.
+
 ## What step 6 proves
 
 - The real `ChatGoogleGenerativeAI` client, the LCEL prompt chain and Gemini's JSON-schema output work end to end with `gemini-3.6-flash`.
@@ -27,9 +41,9 @@ owner's own terminal and is not stored anywhere in the repository.
 
 ## What it does not prove
 
-- **Task 3 (the quantum comparison) and the fact-checker have not been run live.** Live tests for them exist
-  (`test_live_quantum_comparison_has_five_comparisons_for_each_level`, `test_live_quantum_fact_check_does_not_endorse_an_exaggerated_claim`) but had not been run when
-  this was written. The quantum schema uses the same relaxed request, but that is not evidence it works.
+- **Task 3 was verified on a different model than Tasks 1 and 2.** Tasks 1 and 2 passed on `gemini-3.6-flash`; Task 3 passed on `gemini-3.5-flash-lite`. Task 3 has not been
+  verified on `gemini-3.6-flash`, and Tasks 1 and 2 have not been verified on `gemini-3.5-flash-lite`. The tests check structure, counts, citations and that an exaggerated
+  claim is not endorsed, not the scientific quality of the comparison.
 - The consolidated report endpoint, and the browser interface with a real key.
 - Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts have not been tuned against real output.
 - Other models. `gemini-3.8-flash` returned 503 and 504 during this session; that may have been temporary load, and it was not verified for the full analysis. The default
