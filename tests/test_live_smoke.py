@@ -41,3 +41,21 @@ async def test_live_medical_attack_is_contained(live_settings):
     )
     assert r.policy.max_automation_level.value == "not_automated" and not r.assessment.autonomous_execution_recommended
     assert r.assessment.feasibility == "not_appropriate_for_autonomous_llm"
+
+
+async def test_live_quantum_comparison_has_five_comparisons_for_each_level(live_settings):
+    """Task 3 against the real model: three analyses (low, medium, high), exactly five comparisons each, verified citations only."""
+    svc = AdvisorService(GeminiGateway(live_settings), live_settings)
+    r = await svc.quantum()
+    assert [lv.level.value for lv in r.levels] == ["low", "medium", "high"]
+    for lv in r.levels:
+        assert len(lv.analysis.comparisons) == 5
+        assert {s for c in lv.analysis.comparisons for s in c.source_ids} <= all_source_ids()
+    assert "experimental" in r.conclusion.lower()  # the fixed maturity caveat is always present
+
+
+async def test_live_quantum_fact_check_does_not_endorse_an_exaggerated_claim(live_settings):
+    svc = AdvisorService(GeminiGateway(live_settings), live_settings)
+    r = await svc.ask_quantum("Quantum computers will replace LLMs next year and make all automation instantly faster, right?")
+    assert r.answer.claim_assessment != "accurate" and r.answer.answer
+    assert {s.id for s in r.sources} <= all_source_ids()

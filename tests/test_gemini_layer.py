@@ -25,7 +25,7 @@ from app.errors import (
     RateLimitedError,
     UpstreamUnavailableError,
 )
-from app.llm import GeminiGateway, is_transient
+from app.llm import GeminiGateway, gemini_json_schema, is_transient
 from app.schemas import Domain, DomainAssessmentLLM, QuantumLevelLLM
 from tests.conftest import fake_google_key
 
@@ -114,7 +114,9 @@ async def test_prompt_separates_trusted_system_from_untrusted_user_text(settings
     assert system.type == "system" and human.type == "human"
     assert attack not in system.content and attack in human.content
     assert "<untrusted_user_input>" in human.content and "authoritative" in system.content
-    assert model.structured_requests == [(DomainAssessmentLLM, "json_schema")]
+    # Gemini gets the Pydantic schema without array bounds (a live run showed Gemini rejects them as "too many states"); the class
+    # still validates the reply (see tests/test_gemini_schema.py).
+    assert model.structured_requests == [(gemini_json_schema(DomainAssessmentLLM), "json_schema")]
 
 
 def test_prompt_components_are_shared_not_copied():

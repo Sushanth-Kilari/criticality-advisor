@@ -41,4 +41,4 @@ Also before the first push, scan the history itself for key-shaped test values (
 - Cite only ids in `app/sources.py`; after editing it run `python scripts/export_evidence.py` and `python scripts/verify_citations.py`. Keep the QJE and NBER versions of a study separate. Bump `PROMPT_VERSION` in `app/prompts.py` when prompt text changes.
 - **No secrets, and no key-shaped literals even in tests.** Generate fake keys at runtime (`tests/conftest.py::fake_google_key`). Keys come only from `.env` (git-ignored). `tests/test_secret_scan.py` scans the whole repo including tests.
 - When editing files from a shell, write regex-heavy files with the file-writing tool, not a shell heredoc: backslash sequences such as `\b` can be silently mangled.
-- Be honest about what is verified: the live Gemini path has not been exercised unless a key was available.
+- Be honest about what is verified: see `docs/LIVE_VERIFICATION.md` for exactly which live Gemini runs passed; never claim more (Task 3 and the report were not run live).

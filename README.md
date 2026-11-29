@@ -83,7 +83,7 @@ Python 3.11+ (developed and tested on 3.13) · FastAPI + Uvicorn · Pydantic v2 
 ## Gemini and LangChain integration
 
 - `langchain_google_genai.ChatGoogleGenerativeAI`, created once and reused. The client is built with `max_retries=0`; retries are handled in one place.
-- `with_structured_output(<Pydantic model>, method="json_schema")`: Gemini-native JSON-schema output (the real client sends `response_mime_type` and `response_json_schema`).
+- `with_structured_output(<JSON schema>, method="json_schema")`: Gemini-native JSON-schema output (the real client sends `response_mime_type` and `response_json_schema`). The schema is derived from the Pydantic model **without array length bounds**: a live run showed Gemini rejects the nested `minItems`/`maxItems` (HTTP 400, "too many states for serving"). The reply is still validated against the full Pydantic model, so "exactly 5" is enforced in code, with one repair attempt.
 - `ChatPromptTemplate` components (role, safety rules, output rules, domain rules, few-shot edge cases) composed with LCEL (`prompt | model`). User text appears only in the human message, inside `<untrusted_user_input>`.
 - Server-side validation on top of Gemini's schema enforcement: exact counts, cross-references, verified citations, a quantum no-hype rule. One repair attempt, whose diagnostics contain field paths and error codes only (never rejected values) and are labelled untrusted data; then rejection.
 - Retries only for transient faults (429, 5xx, timeouts, connection errors, a garbled HTTP body), with exponential backoff and jitter and at most three attempts. Never for 401, 403, 400, 404 or validation failures.
@@ -114,7 +114,7 @@ macOS/Linux: `source .venv/bin/activate` and `cp .env.example .env`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`) | none | Required for AI analysis. Never sent to the browser. |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model id. **Check the [current model list](https://ai.google.dev/gemini-api/docs/models)**: ids and shutdown dates change (Google's page listed `gemini-2.5-flash` with a 2026-12-01 shutdown when this was written). |
+| `GEMINI_MODEL` | `gemini-3.6-flash` | Gemini model id. **Check the [current model list](https://ai.google.dev/gemini-api/docs/models)**: ids and shutdown dates change (Google's page listed `gemini-2.5-flash` with a 2026-12-01 shutdown when this was written). |
 | `GEMINI_TEMPERATURE` | unset | Leave unset to use Google's default (recommended for Gemini 3). |
 | `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` / `GEMINI_MAX_OUTPUT_TOKENS` | 90 / 3 / 16384 | Timeout, bounded retry attempts, output cap |
 | `MAX_INPUT_CHARS` / `RATE_LIMIT_PER_MINUTE` / `CACHE_TTL_SECONDS` | 1500 / 12 / 900 | Input cap, per-client request budget, result cache |
@@ -164,7 +164,7 @@ integration tests of the Gemini/LangChain layer, including the **real `ChatGoogl
 the service (acceptance criteria, injection containment, repair, caching); HTTP behaviour (headers, request-size limits with chunked and missing/lying `Content-Length` against a real uvicorn server, rate limit, secrecy);
 a repository secret scan that includes the tests; documentation-consistency checks; and a browser smoke test driving the three modules in a real browser.
 
-**What is and is not verified.** No live Gemini call is part of the routine suite or CI, and the live path has been exercised only if you run `pytest -m live` with your own key. Browser tests use a test-double model, so they prove wiring, safety behaviour and layout, not model output.
+**What is and is not verified.** No live Gemini call is part of the routine suite or CI. The owner ran the live tests once on 29 November 2026: Task 1 and a Task 2 prompt-injection case **passed** against the real API with `gemini-3.6-flash`; Task 3 and the report were not run live. The full record, including the failures found on the way, is in [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md). Browser tests use a test-double model, so they prove wiring, safety behaviour and layout, not model output.
 
 ## Security boundaries
 
@@ -175,7 +175,7 @@ OWASP Top 10 for LLM Applications 2026 with what is *not* covered, is in [docs/A
 
 ## Limitations (honest list)
 
-- **No live Gemini call has been verified in this repository** (no key was available during development; CI never makes one). Everything about the model path is tested against local stand-ins and a real client talking to a local server. To verify it, set your own key and run `pytest -m live`, then `python scripts/capture_screenshots.py --with-gemini` if you want a real analysis screenshot. Prompt wording has not been tuned against real model output; run `evals.run_eval` and iterate. The default model id comes from Google's documentation as read during development; confirm it for your account. The schemas were verified only up to the network boundary.
+- **Live Gemini verification is partial.** Two live tests (a Task 1 analysis and a Task 2 injection case) passed with `gemini-3.6-flash` on 29 November 2026; Task 3 (quantum comparison and fact-checker), the consolidated report and the browser interface with a real key were not run live, and CI never makes a live call (see [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md)). That run also found and fixed a real defect (Gemini rejects array bounds in the output schema). Prompt wording has not been tuned against real model output; run `evals.run_eval` and iterate. Model ids change, so confirm the default for your account; `gemini-3.8-flash` returned 503 and 504 during the verification session and was not verified.
 - **Request-body size is limited in the application, request time is not.** A slow or stalled client holds its connection open until the server or a reverse proxy ends it; header and body read timeouts, connection limits and TLS are deployment requirements that this repository does not implement. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The demo is not production-hardened.
 - **The action gate is a simulation.** It trusts caller-supplied approvals and verifies no identity. Financial band 4 (above 500 up to 2,000 USD) needs two *role* approvals (support lead and finance approver); band 5 (above 2,000 USD, and every payment capture) needs the same two roles plus the stated rule that they are two *different people*. Two ticked roles never prove two people approved. A real system needs authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution.
 - **Medical safety is pattern-based at the input.** Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. Detection and redaction cannot guarantee that text is de-identified and miss names without titles and indirect identifiers. Real patient records are prohibited; the only safe use is built-in synthetic scenarios and generic, non-patient-specific task descriptions. The application also never makes a diagnosis, prescription or treatment decision on its own.

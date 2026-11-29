@@ -177,6 +177,38 @@ def translate_error(exc: BaseException, *secrets: str) -> AdvisorError:
     return AdvisorError()
 
 
+_ARRAY_BOUNDS = ("minItems", "maxItems")
+
+
+def gemini_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
+    """The JSON schema sent to Gemini: the Pydantic schema WITHOUT array length bounds.
+
+    Found by a live run (see docs/ARCHITECTURE.md): with `minItems`/`maxItems` in the schema, Gemini answers HTTP 400 "the specified
+    schema produces a constraint that has too many states for serving", because the bounds are nested (arrays of objects that contain
+    arrays). Without them the same request is accepted. Removing them from the REQUEST loses no safety: the model's reply is validated
+    against the full Pydantic class (exactly five advantages, five disadvantages, five comparisons, ...) and a violation takes the
+    existing repair-then-reject path. The bound is stated in each array's description so the model still sees it.
+    """
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            out = {k: walk(v) for k, v in node.items() if k not in _ARRAY_BOUNDS}
+            low, high = node.get("minItems"), node.get("maxItems")
+            if low is not None or high is not None:
+                note = (
+                    f"Exactly {low} items."
+                    if low == high
+                    else f"Between {low or 0} and {high if high is not None else 'any number of'} items."
+                )
+                out["description"] = f"{out['description']} {note}" if out.get("description") else note
+            return out
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(schema.model_json_schema())
+
+
 class ModelGateway(Protocol):
     """What the service needs from an LLM. Tests inject fakes; production uses GeminiGateway."""
 
@@ -231,7 +263,9 @@ class GeminiGateway:
 
     def _structured_for(self, schema: type[T]) -> Any:
         if schema not in self._structured:
-            self._structured[schema] = self._get_model().with_structured_output(schema, method="json_schema")
+            # Gemini constrains decoding with the schema; the Pydantic class stays the authority on what is ACCEPTED (see
+            # `gemini_json_schema` and `ainvoke_structured`, which validates the returned dict against the full class).
+            self._structured[schema] = self._get_model().with_structured_output(gemini_json_schema(schema), method="json_schema")
         return self._structured[schema]
 
     async def ainvoke_structured(self, prompt: ChatPromptTemplate, variables: dict[str, Any], schema: type[T]) -> T:

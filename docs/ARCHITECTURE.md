@@ -80,7 +80,8 @@ Verifying distinct identities needs a production authentication system, which th
 
 ## Gemini integration and failure handling
 
-- `ChatGoogleGenerativeAI` (client created once) with `with_structured_output(<Pydantic model>, method="json_schema")`; `max_retries=0` so retries are handled in one place.
+- `ChatGoogleGenerativeAI` (client created once) with `with_structured_output(<JSON schema>, method="json_schema")`; `max_retries=0` so retries are handled in one place.
+- **Schema sent to Gemini (found by a live run).** The Pydantic schemas carry `minItems`/`maxItems` (exactly five advantages, five comparisons, ...). Gemini rejected that schema with HTTP 400 ("constraint that has too many states for serving"); a variant test (`scripts/gemini_schema_diagnose.py`) showed the array bounds were the cause, not string lengths or `$ref`. `llm.gemini_json_schema` therefore strips the array bounds from the request and writes them into each array's description; the reply is validated against the full Pydantic class, so a wrong count is rejected after one repair attempt. This moves enforcement of counts from the decoder to our validator: a wrong count can now occur and is caught, not prevented (`tests/test_gemini_schema.py`).
 - **Retries** (tenacity): at most three attempts, exponential backoff with jitter, only for transient faults: 429, 5xx, timeouts, connection failures and a garbled (non-JSON) HTTP body.
   Authentication (401), permission (403), invalid request (400), not found (404) and validation failures are never retried.
 - **Transport:** google-genai 3.x requires and defaults to `httpx2`, a fork whose exceptions are *not* subclasses of `httpx`'s. Classifying only `httpx` exceptions would never retry a
@@ -142,4 +143,4 @@ limits, request buffering); they are not implemented in this repository, so the 
 - Medical-input detection and PII redaction are regular-expression based: they miss names without titles, free-text descriptions that identify someone indirectly, and anything without a pattern. They do not make arbitrary text anonymous.
 - Free-text risk classification is keyword-based and deliberately conservative (it can over-restrict).
 - Quantum and regulatory content is written for the state of knowledge in `docs/EVIDENCE.md` and ages quickly.
-- Live Gemini behaviour (prompt quality, schema acceptance, real latency) is unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.
+- Live Gemini behaviour is only partly measured: Task 1 and a Task 2 injection case passed live on `gemini-3.6-flash` (`docs/LIVE_VERIFICATION.md`); prompt quality, Task 3 and per-call latency are unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.

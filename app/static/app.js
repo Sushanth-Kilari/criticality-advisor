@@ -182,7 +182,7 @@ function buildDomainPanel(root, cfg) {
     try { out.replaceChildren(view(await api(path, req))); } catch (e) { out.replaceChildren(errorBox(e.message)); } finally { busy(btn, false); }
   };
   const policyBtn = h("button", { class: "btn secondary", type: "button", onclick: () => run(policyBtn, `/api/policy/${cfg.domain}`, (d) => policyCard(d.policy, d.notes), "Evaluating…") }, "Check safety policy (instant, no AI)");
-  const gemBtn = h("button", { class: "btn", type: "button", onclick: () => run(gemBtn, `/api/assess/${cfg.domain}`, assessmentView, "Asking Gemini… (can take 20-60 s)") }, "Analyse with Gemini");
+  const gemBtn = h("button", { class: "btn", type: "button", onclick: () => run(gemBtn, `/api/assess/${cfg.domain}`, assessmentView, "Asking Gemini… (can take 1-2 minutes)") }, "Analyse with Gemini");
 
   // One-click examples: choose a built-in scenario and run the instant, key-free safety policy on it.
   const quick = (cfg.quick || []).filter(([id]) => list.some((s) => s.id === id)).map(([id, text]) =>
@@ -232,7 +232,7 @@ function buildQuantumPanel(root) {
   const result = h("div", { "aria-live": "polite" });
   const run = h("button", { class: "btn", type: "button" }, "Run AI vs quantum comparison with Gemini");
   run.addEventListener("click", async () => {
-    result.replaceChildren(); busy(run, true, "Asking Gemini three times… (can take 1-2 min)");
+    result.replaceChildren(); busy(run, true, "Asking Gemini three times… (can take several minutes)");
     try {
       const q = await api("/api/quantum", {});
       let active = 0;
@@ -386,7 +386,7 @@ function buildReportPanel(root) {
   const out = h("div", { "aria-live": "polite" });
   const btn = h("button", { class: "btn", type: "button" }, "Generate consolidated report");
   btn.addEventListener("click", async () => {
-    out.replaceChildren(); busy(btn, true, "Running all three modules… (can take 1-3 min)");
+    out.replaceChildren(); busy(btn, true, "Running all three modules… (can take several minutes)");
     try {
       const rep = await api("/api/report", { ecommerce: { scenario_id: eSel.value }, medical: { scenario_id: mSel.value } });
       out.replaceChildren(
