@@ -306,8 +306,8 @@ def markdown(results: list[dict], meta: dict, args) -> str:
         "",
         "- Not a prediction of real performance. A real Gemini analysis takes seconds to minutes (the one recorded live run took about 3 min 40 s for "
         "two analyses), so model time dominates; the real limits are the provider's latency and quotas.",
-        "- One process, one event loop, one machine, with other programs running. Differences of a few percent are noise; the throughput min-max "
-        "range is shown.",
+        "- One process, one event loop, one machine, with other programs running. "
+        "Run-to-run variance can be large. In a second run of the documented command on the same machine the counts were identical to this table, but timings differed by up to about 3x (for example application overhead p50 1.5 ms against 4.4 ms here, and in-process HTTP about 1720 req/s against about 580) because the machine was under different load. Treat timings as an order of magnitude, rely on the counts, and re-run on an otherwise idle machine before quoting a figure; the throughput min-max range shown is within one run only.",
         "- The cache and the metrics are in-process: several workers would each have their own cache.",
         "- The mocked latency is arbitrary. Throughput at a given concurrency limit depends on it and must not be extrapolated to Gemini.",
         "- Timer resolution: `asyncio.sleep` is only as precise as the platform timer (about 15 ms on Windows), so a mocked 50 ms call can take longer, "

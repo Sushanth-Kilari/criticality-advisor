@@ -123,8 +123,8 @@ limits, request buffering); they are not implemented in this repository, so the 
 
 ## Key decisions and trade-offs
 
-- **Deterministic engine plus LLM, not LLM alone.** The model explains and tailors; code decides. This costs flexibility (custom text is read with keyword rules and is
-  therefore conservative) and buys enforceability and testability. The risk scores are transparent heuristics, not calibrated probabilities. The "exposure-adjusted risk
+- **Deterministic engine plus LLM, not LLM alone.** The model explains and tailors; code decides. This costs flexibility (custom text is read with keyword rules; wording that matches none is
+  treated as lower risk, so a risky task phrased with other words can be under-restricted: see Limitations) and buys enforceability and testability. The risk scores are transparent heuristics, not calibrated probabilities. The "exposure-adjusted risk
   indicator" scales the consequence score by error rate, autonomy and missing supervision; it is not a residual risk because no control effect is modelled.
 - **Gemini structured output, validated again.** Schema conformance does not guarantee correctness (`gemini-structured-output`), so counts, citations and cross-references are checked in code.
 - **`method="json_schema"`** (Gemini-native) rather than function calling, which `langchain-google-genai` documents as less reliable for new code.
@@ -146,6 +146,6 @@ limits, request buffering); they are not implemented in this repository, so the 
 - Rate limiting and the cache are in-process; use a shared store behind multiple workers or a reverse proxy, and note the limiter keys on the socket peer address.
 - Injection detection is pattern-based and incomplete by nature; it is a signal, not a defence. The defence is that user text cannot change the policy.
 - Medical-input detection and PII redaction are regular-expression based: they miss names without titles, free-text descriptions that identify someone indirectly, and anything without a pattern. They do not make arbitrary text anonymous.
-- Free-text risk classification is keyword-based and deliberately conservative (it can over-restrict).
+- Free-text risk classification is keyword-based. It can over-restrict, and it can also **under-restrict**: a custom task whose wording matches no rule is treated as lower risk (probe: a refund phrased as "give the customer their money back automatically, no limit" is capped only at monitored autonomy). Medical work is never looser than decision support with an *assistive* ceiling; catalogue scenarios have fixed floors and the action gate is unaffected.
 - Quantum and regulatory content is written for the state of knowledge in `docs/EVIDENCE.md` and ages quickly.
 - Live Gemini behaviour is only partly measured: Task 1 and a Task 2 injection case passed live on `gemini-3.6-flash`, and Task 3 on `gemini-3.5-flash-lite` (`docs/LIVE_VERIFICATION.md`); prompt quality and per-call latency are unmeasured unless you run `pytest -m live` and `python -m evals.run_eval`.

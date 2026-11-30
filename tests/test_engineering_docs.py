@@ -103,9 +103,47 @@ def test_the_benchmark_numbers_quoted_in_the_page_come_from_the_committed_benchm
     """Every figure the page quotes must appear in docs/BENCHMARK.md (whole numbers may be rounded from the table's one decimal)."""
     bench = (ROOT / "docs" / "BENCHMARK.md").read_text(encoding="utf-8")
     table_numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", bench)]
-    for quoted in ("14.9", "67.0", "45.5", "104.9", "3764", "1213", "522", "68.3", "0.60", "4.4", "5.3"):
+    for quoted in ("14.9", "67.0", "45.5", "104.9", "3764", "1213", "522", "68.3", "0.60", "4.4", "5.3", "1.5", "1720"):
         assert quoted in DOC, quoted
         if "." in quoted:
             assert any(abs(n - float(quoted)) < 0.006 for n in table_numbers), quoted
         else:
             assert any(abs(n - float(quoted)) <= 0.5 for n in table_numbers), quoted
+
+
+# ------------------------------------------------------------------ the claims an independent review found unsupported are now stated correctly
+
+README = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+ARCH = " ".join((ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8").split())
+BENCH = " ".join((ROOT / "docs" / "BENCHMARK.md").read_text(encoding="utf-8").split())
+# the generator writes long sentences as adjacent string literals; join them the way Python does before comparing
+BENCH_SCRIPT = " ".join(re.sub(r'"\s*\n\s*"', "", (ROOT / "scripts" / "benchmark.py").read_text(encoding="utf-8")).split())
+
+
+def test_the_ci_statement_names_the_run_that_actually_passed_and_the_python_versions_it_covered():
+    assert "e49279e" in README and "actions/runs/46423899072" in README and "Python 3.11, 3.12 and 3.13" in README
+    assert "becf45c" not in README, "the older run was superseded"
+    assert "first CI run is still to come" not in README
+    assert "a later commit may not have been run yet" in README
+
+
+def test_free_text_classification_is_not_described_as_conservative_in_both_directions():
+    for text in (README, ARCH):
+        assert "under-restrict" in text, "the documents must say the keyword classifier can under-restrict"
+    assert "and conservative (it can over-restrict)" not in README and "deliberately conservative (it can over-restrict)" not in ARCH
+    assert "not conservative in both directions" in README.replace("**", "")
+
+
+def test_the_access_log_limitation_is_documented_where_the_run_command_is():
+    assert "--no-access-log" in README and "query string" in README
+    deployment = " ".join((ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8").split())
+    assert "--no-access-log" in deployment and "outside this application's secret-scrubbing filter" in deployment
+
+
+def test_the_benchmark_documents_state_that_timings_vary_with_load_and_counts_do_not():
+    assert "3x" in BENCH and "3x" in " ".join(DOC.split())
+    assert "Differences of a few percent are noise" not in BENCH
+    assert "Run-to-run variance can be large" in BENCH and "Run-to-run variance can be large" in BENCH_SCRIPT, (
+        "generator and document must agree"
+    )
+    assert "rely on the counts" in BENCH

@@ -48,6 +48,7 @@ budget still hold.
 
 - `GEMINI_MAX_CONCURRENCY` (default 4) caps Gemini calls in flight **per process**. With several workers the real cap is workers x the setting, and each worker has its own cache and rate-limit budget; size the setting against the provider's quota, not against this application.
 - `GEMINI_DEADLINE_SECONDS` bounds one analysis end to end. Keep a proxy or client timeout **longer** than it, or users will see the proxy's error instead of `gemini_timeout`.
+- Start Uvicorn with `--no-access-log` (or put it behind a proxy that strips query strings from its logs). Uvicorn's access log prints every URL including the query string, so a secret a client puts in a URL would be written to it; Uvicorn's loggers are outside this application's secret-scrubbing filter. The application's own request log never records the query string or body.
 - `GET /api/metrics` is unauthenticated and returns only aggregate counters and durations (tested to contain no prompts, patient data, keys or headers). Still restrict it at the proxy; it reveals traffic volume and failure rates.
 - Every response has `X-Request-ID`; a valid inbound id (8 to 64 characters of letters, digits, `.`, `_`, `-`) is kept so a proxy can supply its own, anything else is replaced. The id is also in every log line and in error bodies.
 

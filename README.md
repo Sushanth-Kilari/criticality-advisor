@@ -99,7 +99,7 @@ Python 3.11+ (developed and tested on 3.13) · FastAPI + Uvicorn · Pydantic v2 
 
 ## Installation
 
-Requires Python 3.11+ (it uses `enum.StrEnum`; developed and tested only on 3.13 locally; the CI matrix is 3.11, 3.12 and 3.13, and 3.12 was added after checking that every locked wheel exists for it, so its first CI run is still to come) and, for the AI analysis, a Gemini API key from
+Requires Python 3.11+ (it uses `enum.StrEnum`; developed and tested only on 3.13 locally; the CI matrix is 3.11, 3.12 and 3.13, and 3.12 was added after checking that every locked wheel exists for it; its first CI run passed on 30 November 2026) and, for the AI analysis, a Gemini API key from
 [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```powershell
@@ -137,6 +137,8 @@ Without a key the server starts normally; AI endpoints return a clear "Gemini is
 ```powershell
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+Uvicorn's own access log prints every request URL **including its query string**. This application never takes a secret in a URL, but if a client puts one there it is logged. Add `--no-access-log` whenever the service can be reached by anyone else; the application keeps its own request log (method, route, status, duration and request id, never the query string or body).
 
 Open <http://127.0.0.1:8000>. Each task has one-click **Try an example** buttons that run the instant, key-free safety policy, and the page header links to
 the five stops below.
@@ -199,10 +201,10 @@ OWASP Top 10 for LLM Applications 2026 with what is *not* covered, is in [docs/A
 - **The action gate is a simulation.** It trusts caller-supplied approvals and verifies no identity. Financial band 4 (above 500 up to 2,000 USD) needs two *role* approvals (support lead and finance approver); band 5 (above 2,000 USD, and every payment capture) needs the same two roles plus the stated rule that they are two *different people*. Two ticked roles never prove two people approved. A real system needs authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution.
 - **Medical safety is pattern-based at the input.** Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. Detection and redaction cannot guarantee that text is de-identified and miss names without titles and indirect identifiers. Real patient records are prohibited; the only safe use is built-in synthetic scenarios and generic, non-patient-specific task descriptions. The application also never makes a diagnosis, prescription or treatment decision on its own.
 - Risk scores are transparent heuristics, not calibrated probabilities; the "exposure-adjusted risk indicator" is not a residual risk (no control effect is modelled). Currency bands are planning thresholds, not exchange rates.
-- Free-text classification is keyword-based and conservative (it can over-restrict). Injection detection is pattern-based. Rate limit and cache are in-process.
+- Free-text risk classification is keyword-based, so it is **not** conservative in both directions: wording that matches no rule is treated as lower risk. In a probe, "give the customer their money back automatically, no limit" and "let the AI decide which customers get banned for life" were capped only at *monitored autonomy*, and medical tasks phrased without trigger words ("let the model decide which patients need the emergency room") were tiered as decision support (ceiling *assistive*: a human decides) instead of autonomous clinical. Medical work never falls below that ceiling, catalogue scenarios have fixed floors and the action gate is separate, but a custom task can be under-restricted by its wording. Text added to a catalogue scenario can only make the result stricter. Injection detection is pattern-based. Rate limit and cache are in-process.
 - Citations show a source exists and is relevant, not that every sentence summarises it faithfully. India's DPDP commencement language was read from the two official Gazette notifications, but the calendar dates carry a one-day uncertainty (Gazette printed 13 November 2025; its electronic code and the PIB explainer say 14 November); the EU AI Act's EUR-Lex page returned no content, so Article 6 was read from the official AI Act Service Desk's consolidated text. Each registry entry says what was and was not read. Quantum findings change quickly.
 - No compliance with HIPAA, GDPR, the EU AI Act or India's DPDP Act is claimed.
-- The latest GitHub Actions run on commit `becf45c` passed the Python 3.11 and 3.13 lint, formatting, syntax, unit/integration, security, browser-smoke and evidence-freshness checks, along with the dependency vulnerability audit ([view successful workflow run](https://github.com/Sushanth-Kilari/criticality-advisor/actions/runs/46289120168)). The CI workflow uses local Gemini stand-ins and does not make live Gemini API calls.
+- A GitHub Actions run on commit `e49279e` passed on Python 3.11, 3.12 and 3.13 (lint, formatting, syntax, unit/integration, security, browser-smoke and evidence-freshness checks) and the dependency vulnerability audit ([view successful workflow run](https://github.com/Sushanth-Kilari/criticality-advisor/actions/runs/46423899072)). The CI workflow uses local Gemini stand-ins and does not make live Gemini API calls; a later commit may not have been run yet.
 
 ## Research references
 
