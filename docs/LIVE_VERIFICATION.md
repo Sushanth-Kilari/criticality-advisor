@@ -29,6 +29,28 @@ owner's own terminal and is not stored anywhere in the repository.
 
 Steps 7 to 9 produced no model answer; they were Google-side capacity or quota responses, not evidence about the Task 3 code. Steps 10 to 12 are the evidence: with `gemini-3.5-flash-lite` the real model returned three analyses (low, medium, high) with exactly five comparisons each, every cited source id inside the verified registry, and the fixed maturity caveat present; and the fact-check did not endorse the exaggerated claim "Quantum computers will replace LLMs next year". Quota is counted per model, which is why the lite model answered while `gemini-3.6-flash` was rate limited.
 
+## Run of 30 November 2026 on the current gateway code (commit `0ce8b8d`; model `gemini-3.5-flash-lite` unless stated; Python 3.13.14, Windows)
+
+This is the first live run after the concurrency cap, hard timeout, call budget, usage callback and error mapping were added. Times are the owner's local time (about 23:30 to 23:45).
+
+| Step | Command | Result |
+|---|---|---|
+| 13 | `python scripts/gemini_probe.py` with `gemini-3.6-flash` | **FAILED: HTTP 503** (`gemini_unavailable`), after the retries. The key was accepted. |
+| 14 | the same probe with `gemini-3.5-flash-lite` | **OK in 1.8 s** |
+| 15 | `pytest -m live` with `gemini-3.5-flash-lite` | **3 passed, 1 failed in 49 s.** Passed: the Task 2 injection case, the Task 3 comparison (five per level), the Task 3 fact-checker. **Failed: Task 1**, HTTP 503 on all three attempts (two retries with backoff, then the application's safe `gemini_unavailable` error; nothing raw reached the test). |
+| 16 | `pytest -m live -k ecommerce` with `gemini-3.6-flash` | **1 failed**: HTTP 503 on all three attempts. |
+| 17 | a throw-away diagnostic, one attempt per call, `gemini-3.5-flash-lite` (not part of the repository) | `ecom-refund-high` **503** twice and `ecom-order-status` **503** twice; `med-record-summary` **OK**. One ecommerce call returned an answer that failed validation, and its single repair attempt then got 503. |
+| 18 | the same Task 1 and Task 2 requests sent through the bare LangChain client, bypassing this application's retry, budget and callback layers (throw-away script) | **Both OK** (4.9 s and 5.2 s). |
+| 19 | `pytest -m live -k ecommerce` with `gemini-3.5-flash-lite`, minutes later | **1 passed in 7.06 s.** |
+| 20 | the bare-client check again | **Both OK** (6.2 s and 5.0 s). |
+
+How to read it:
+
+- **On the current code all four live tests have now passed with `gemini-3.5-flash-lite`, but not together:** three in step 15 and Task 1 in step 19. No single run had four passes.
+- **The Task 1 failures (steps 15 to 17) were Google-side and transient, as far as can be shown.** The rendered prompt and the output schema for Task 1 and Task 2 are byte-identical to those of the commit that passed on 29 November (compared offline), the bare client answered the same request, and the same request through the gateway passed once the service recovered. Why Google returned 503 for the ecommerce requests for several minutes while answering the medical and Task 3 requests is **not explained**; no difference in our request was found.
+- **The error path was exercised live:** a real 503 was retried twice with backoff and then reported as the application's safe error with no provider text, and the validation-failure-then-repair path ran once against the real model.
+- **Not shown by these runs:** `gemini-3.6-flash` on the current code (it answered only 503 on 30 November), the consolidated report, the browser interface with a real key, the access token, and the token counts (the usage callback ran on every call without error, but `/api/metrics` was not inspected, so recorded token counts are unverified).
+
 ## What step 6 proves
 
 - The real `ChatGoogleGenerativeAI` client, the LCEL prompt chain and Gemini's JSON-schema output work end to end with `gemini-3.6-flash`.
@@ -41,17 +63,20 @@ Steps 7 to 9 produced no model answer; they were Google-side capacity or quota r
 
 ## What it does not prove
 
-- **Task 3 was verified on a different model than Tasks 1 and 2.** Tasks 1 and 2 passed on `gemini-3.6-flash`; Task 3 passed on `gemini-3.5-flash-lite`. Task 3 has not been
-  verified on `gemini-3.6-flash`, and Tasks 1 and 2 have not been verified on `gemini-3.5-flash-lite`. The tests check structure, counts, citations and that an exaggerated
+- **Models differ between the runs.** On 29 November Tasks 1 and 2 passed on `gemini-3.6-flash` (older gateway code) and Task 3 on `gemini-3.5-flash-lite`. On 30 November all
+  four passed on `gemini-3.5-flash-lite` with the current code, in two runs. Tasks 1 and 2 have not been re-verified on `gemini-3.6-flash` with the current code, and Task 3 has never been verified on it. The tests check structure, counts, citations and that an exaggerated
   claim is not endorsed, not the scientific quality of the comparison.
 - The consolidated report endpoint, and the browser interface with a real key.
 - Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts have not been tuned against real output.
 - Other models. `gemini-3.8-flash` returned 503 and 504 during this session; that may have been temporary load, and it was not verified for the full analysis. The default
   is now `gemini-3.6-flash`, the model that passed. Google's model page listed `gemini-3.6-flash` as Stable with no shutdown date when it was read; confirm for your account.
 
-## Changes made after these live runs (not re-verified live)
+## Changes made after the 29 November runs, and how far the 30 November runs cover them
 
-On 30 November 2026 the gateway and service were changed: a cap on concurrent Gemini calls, a hard timeout and a per-analysis deadline, a token-usage callback, a different error mapping (HTTP 400 is now `upstream_rejected_request`), a budget on the total number of calls (checked before every real call), fail-closed free-text classification, an optional access token, per-level caching and cancellation-safe caching, and partial reports. These are covered by deterministic tests (`tests/test_resilience_matrix.py`, `tests/test_concurrency_limit.py`, `tests/test_cache_behaviour.py`, `tests/test_observability.py`) and by the existing real-client-against-local-server suite, but **none of the live results above was re-run after them**. Re-run `pytest -m live` before relying on the live path; the token-usage callback in particular has only been tested with synthetic provider output.
+On 30 November 2026 the gateway and service were changed: a cap on concurrent Gemini calls, a hard timeout and a per-analysis deadline, a token-usage callback, a different error mapping (HTTP 400 is now `upstream_rejected_request`), a budget on the total number of calls, fail-closed free-text classification, an optional access token, per-level and cancellation-safe caching, and partial reports. They are covered by deterministic tests (`tests/test_resilience_matrix.py`, `tests/test_concurrency_limit.py`, `tests/test_cache_behaviour.py`, `tests/test_observability.py`) and by the real-client-against-local-server suite.
+
+- **Exercised live on 30 November (steps 13 to 20):** the gateway's slot, call budget, hard timeout and usage callback on every call; retry with backoff and the safe-error mapping on real 503 responses; the validation-then-repair path once; the unchanged prompts and schema.
+- **Not exercised live:** the consolidated report and its partial-report handling, the browser interface, the access token, cache de-duplication under real concurrent traffic, and the token counts in `/api/metrics`.
 
 ## Reproduce
 
