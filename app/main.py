@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 import math
 import time
@@ -21,11 +22,11 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app import policy
 from app.body_limit import BodyLimitMiddleware
 from app.config import Settings, get_settings
-from app.errors import AdvisorError, RateLimitedError
+from app.errors import AdvisorError, AuthenticationRequiredError, RateLimitedError
 from app.llm import GeminiGateway, ModelGateway
 from app.metrics import Metrics
 from app.metrics import metrics as default_metrics
-from app.observability import ObservabilityMiddleware, RequestIdFilter, request_id_var
+from app.observability import ObservabilityMiddleware, RequestIdFilter, protect_uvicorn_access_log, request_id_var
 from app.safety import SecretScrubFilter
 from app.scenarios import scenarios_for
 from app.schemas import (
@@ -135,12 +136,16 @@ def _configure_logging(settings: Settings) -> None:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s [%(request_id)s]: %(message)s"))
         logger.addHandler(handler)
-    secrets = (settings.gemini_api_key.get_secret_value(),) if settings.gemini_api_key else ()
+    protect_uvicorn_access_log()
+    secrets = tuple(s.get_secret_value() for s in (settings.gemini_api_key, settings.api_access_token) if s)
     for h in logger.handlers:
         if not any(isinstance(f, RequestIdFilter) for f in h.filters):
             h.addFilter(RequestIdFilter())  # first: gives every record its request id
-        if not any(isinstance(f, SecretScrubFilter) for f in h.filters):
+        existing = next((f for f in h.filters if isinstance(f, SecretScrubFilter)), None)
+        if existing is None:
             h.addFilter(SecretScrubFilter(*secrets))
+        else:
+            existing.add_secrets(*secrets)  # found by a test: a second app in one process used to leave its own secrets unscrubbed
 
 
 def create_app(settings: Settings | None = None, gateway: ModelGateway | None = None, registry: Metrics | None = None) -> FastAPI:
@@ -149,6 +154,8 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     registry = registry or default_metrics
     service = AdvisorService(gateway or GeminiGateway(settings, metrics=registry), settings, metrics=registry)
     limiter = RateLimiter(settings.rate_limit_per_minute)
+    auth_failures = RateLimiter(10)  # failed token attempts per client per minute; a correct token is never counted or blocked
+    token = settings.api_access_token.get_secret_value().strip() if settings.api_access_token else None
     # Interactive docs are disabled: Swagger UI loads scripts from a CDN, which the strict CSP (and a small attack surface) forbids.
     # The universal limit is BodyLimitMiddleware (SecureFastAPI): it bounds the stream before any route runs. FastAPI's own
     # max_body_size is kept as a second, independent layer for routes that parse a body.
@@ -161,6 +168,20 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
         max_body_size=MAX_BODY_BYTES,
         metrics_registry=registry,
     )
+
+    def require_token(request: Request) -> None:
+        """If an access token is configured, the request must present it. Checked before the rate limit, so a refused request costs no budget."""
+        if token is None:
+            return
+        header = request.headers.get("authorization", "")
+        supplied = header[7:].strip() if header[:7].lower() == "bearer " else request.headers.get("x-api-key", "").strip()
+        if supplied and hmac.compare_digest(supplied.encode("utf-8"), token.encode("utf-8")):
+            return
+        registry.inc("auth_rejections_total")
+        auth_failures.check(request.client.host if request.client else "unknown")  # raises 429 for a client that keeps guessing
+        raise AuthenticationRequiredError()
+
+    protected = Depends(require_token)
 
     def limited(cost: int):
         def dep(request: Request) -> None:
@@ -179,8 +200,10 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
 
     @app.exception_handler(AdvisorError)
     async def advisor_error(_: Request, exc: AdvisorError):
-        headers = {"Retry-After": str(exc.retry_after)} if getattr(exc, "retry_after", None) else None
-        return JSONResponse(error_body(exc.code, exc.user_message), status_code=exc.status_code, headers=headers)
+        headers = dict(exc.headers or {})
+        if getattr(exc, "retry_after", None):
+            headers["Retry-After"] = str(exc.retry_after)
+        return JSONResponse(error_body(exc.code, exc.user_message), status_code=exc.status_code, headers=headers or None)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):
@@ -207,9 +230,15 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     # ---------------------------------------------------------------- read-only
     @app.get("/api/health")
     async def health():
-        return {"status": "ok", "version": VERSION, "model": settings.gemini_model, "gemini_configured": settings.gemini_configured}
+        return {
+            "status": "ok",
+            "version": VERSION,
+            "model": settings.gemini_model,
+            "gemini_configured": settings.gemini_configured,
+            "access_token_required": token is not None,  # only whether one is needed, never the token
+        }
 
-    @app.get("/api/metrics")
+    @app.get("/api/metrics", dependencies=[protected])
     async def metrics_view():
         """Aggregate counters and durations for this process. Contains no prompts, patient data, keys or headers (see app/metrics.py)."""
         return registry.snapshot()
@@ -254,19 +283,19 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
         return policy.authorize_action(req)
 
     # ---------------------------------------------------------------- Gemini-backed
-    @app.post("/api/assess/{domain}", response_model=DomainAssessmentResult, dependencies=[limited(1)])
+    @app.post("/api/assess/{domain}", response_model=DomainAssessmentResult, dependencies=[protected, limited(1)])
     async def assess(domain: Domain, req: DomainRequest):
         return await service.assess(domain, req)
 
-    @app.post("/api/quantum", response_model=QuantumResult, dependencies=[limited(3)])
+    @app.post("/api/quantum", response_model=QuantumResult, dependencies=[protected, limited(3)])
     async def quantum():
         return await service.quantum()
 
-    @app.post("/api/quantum/ask", response_model=QuantumAnswerResult, dependencies=[limited(1)])
+    @app.post("/api/quantum/ask", response_model=QuantumAnswerResult, dependencies=[protected, limited(1)])
     async def quantum_ask(req: QuantumAskRequest):
         return await service.ask_quantum(req.question)
 
-    @app.post("/api/report", response_model=ConsolidatedReport, dependencies=[limited(5)])
+    @app.post("/api/report", response_model=ConsolidatedReport, dependencies=[protected, limited(5)])
     async def report(req: ReportRequest):
         return await service.report(req)
 

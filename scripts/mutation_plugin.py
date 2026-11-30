@@ -101,3 +101,24 @@ elif MUT == "no_request_id_header":
     import app.observability as o
 
     o.new_request_id = lambda inbound: "-"
+elif MUT == "classifier_fail_open":
+    import app.classify as c
+
+    _infer = c.infer_factors
+    c.infer_factors = lambda *a, **k: _infer(*a, **{**k, "custom": False})
+elif MUT == "token_not_checked":
+    import app.main as m
+
+    m.hmac.compare_digest = lambda a, b: True
+elif MUT == "no_call_budget":
+    from app.budget import CallBudget
+
+    CallBudget.acquire = lambda self: None
+elif MUT == "our_errors_retried":
+    import app.llm as llm
+
+    llm.AdvisorError = ()  # the guard "our own errors are never transient" no longer matches anything
+elif MUT == "access_log_unfiltered":
+    import app.observability as o
+
+    o.AccessLogQueryFilter.filter = lambda self, record: True

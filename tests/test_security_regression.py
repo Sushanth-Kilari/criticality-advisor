@@ -553,3 +553,16 @@ def test_no_tracked_file_contains_a_key_shaped_value():
     from tests.secret_scan import repo_files, scan_paths
 
     assert scan_paths(repo_files()) == []
+
+
+def test_a_second_app_in_the_same_process_does_not_leave_its_own_secret_unscrubbed():
+    """Found while testing the access token: the scrub filter was configured once per process, so a later app's secrets were never added."""
+    first, second = "first-app-secret-0123456789", "second-app-secret-abcdefghij"
+    create_app(Settings(_env_file=None, GEMINI_API_KEY=first), FakeGateway(), Metrics())
+    create_app(Settings(_env_file=None, GEMINI_API_KEY=second), FakeGateway(), Metrics())
+    handler, stream, previous = _capture_app_log()
+    try:
+        logging.getLogger("advisor.test").error("leaked %s and %s", first, second)
+    finally:
+        handler.stream = previous
+    assert first not in stream.getvalue() and second not in stream.getvalue()

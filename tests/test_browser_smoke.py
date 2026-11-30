@@ -365,3 +365,65 @@ def test_an_error_shown_to_the_user_carries_a_reference_for_the_operator(page, b
     alert = panel.get_by_role("alert")
     alert.wait_for(timeout=WAIT)
     assert "Gemini is not configured" in alert.inner_text() and re.search(r"\(reference: [0-9a-f]{32}\)", alert.inner_text())
+
+
+# ------------------------------------------------------------------------------------------------ optional access token in the interface
+
+ACCESS_TOKEN = "browser-test-access-token-0123456789"
+
+
+@pytest.fixture(scope="module")
+def base_url_with_token():
+    """The real application with API_ACCESS_TOKEN set: the interface must ask for the token and then work."""
+    settings = Settings(
+        _env_file=None,
+        GEMINI_API_KEY="placeholder-key-for-ui-test",
+        GEMINI_MODEL="ui-test-double",
+        cache_ttl_seconds=0,
+        rate_limit_per_minute=600,
+        API_ACCESS_TOKEN=ACCESS_TOKEN,
+    )
+    server, thread, url = _serve(create_app(settings, FakeGateway()))
+    yield url
+    server.should_exit = True
+    thread.join(timeout=10)
+
+
+def test_the_interface_asks_for_the_token_refuses_without_it_and_works_with_it(page, base_url_with_token):
+    panel = open_tab(page, base_url_with_token, "ecommerce")
+    token_box = page.locator(".token-box")
+    token_box.wait_for(timeout=WAIT)
+    assert "requires an access token" in token_box.inner_text()
+    panel.locator("#ecommerce-scenario").select_option("ecom-refund-high")
+    panel.get_by_role("button", name="Check safety policy (instant, no AI)").click()
+    panel.get_by_text("computed by code, not by the model").wait_for(timeout=WAIT)  # the deterministic route needs no token
+
+    panel.get_by_role("button", name="Analyse with Gemini").click()
+    alert = panel.get_by_role("alert")
+    alert.wait_for(timeout=WAIT)
+    assert "access token is required" in alert.inner_text() and re.search(r"\(reference: [0-9a-f]{32}\)", alert.inner_text())
+    assert ACCESS_TOKEN not in page.content()
+
+    page.locator("#access-token").fill("wrong-token-0123456789")
+    token_box.get_by_role("button", name="Set token").click()
+    panel.get_by_role("button", name="Analyse with Gemini").click()
+    panel.get_by_role("alert").wait_for(timeout=WAIT)
+    assert "access token is required" in panel.get_by_role("alert").inner_text()
+
+    page.locator("#access-token").fill(ACCESS_TOKEN)
+    token_box.get_by_role("button", name="Set token").click()
+    assert page.locator("#access-token").input_value() == "", "the token field is cleared after use"
+    panel.get_by_role("button", name="Analyse with Gemini").click()
+    panel.get_by_text("Five advantages").wait_for(timeout=WAIT)
+    assert panel.locator("ol.pc").nth(0).locator("li").count() == 5
+    html = page.content()
+    assert ACCESS_TOKEN not in html, html[max(0, html.find(ACCESS_TOKEN) - 120) : html.find(ACCESS_TOKEN) + 60]
+    assert all("401" in problem for problem in page.problems), (
+        page.problems
+    )  # the only console noise is the 401s this test provoked on purpose
+
+
+def test_without_a_configured_token_the_interface_shows_no_token_field(page, base_url):
+    open_tab(page, base_url, "ecommerce")
+    page.wait_for_selector("#status.ok", timeout=WAIT)
+    assert page.locator(".token-box").count() == 0

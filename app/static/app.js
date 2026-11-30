@@ -28,8 +28,14 @@ function h(tag, attrs, ...kids) {
 // append that skips null/undefined/false (plain Node.append would write the text "null")
 const put = (root, ...kids) => root.append(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
 
+// The access token (only when the server is configured to require one) lives in this tab's sessionStorage, never in a URL or a cookie.
+let accessToken = (() => { try { return sessionStorage.getItem("advisor_access_token") || ""; } catch { return ""; } })();
+
 async function api(path, body) {
-  const init = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+  const init = body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) };
   let res;
   try { res = await fetch(path, init); } catch { throw new Error("Could not reach the server. Is it running?"); }
   let data = null;
@@ -470,6 +476,17 @@ async function start() {
     for (const s of sources.sources) state.sources.set(s.id, s);
     status.textContent = health.gemini_configured ? `Gemini ready · ${health.model}` : "Gemini key missing: AI analysis disabled, risk engine still works";
     status.className = `status ${health.gemini_configured ? "ok" : "warn"}`;
+    if (health.access_token_required) {
+      const input = h("input", { type: "password", id: "access-token", placeholder: "Access token", autocomplete: "off", "aria-label": "Access token for Gemini analysis" });
+      const set = h("button", { class: "btn secondary small", type: "button" }, "Set token");
+      const note = h("span", { class: "hint", role: "status" }, accessToken ? "Token set for this tab." : "This server requires an access token for Gemini analysis.");
+      set.addEventListener("click", () => {
+        accessToken = input.value.trim(); input.value = "";
+        try { accessToken ? sessionStorage.setItem("advisor_access_token", accessToken) : sessionStorage.removeItem("advisor_access_token"); } catch { /* storage unavailable: the token lasts for this page only */ }
+        note.textContent = accessToken ? "Token set for this tab." : "Token cleared.";
+      });
+      status.after(h("div", { class: "token-box" }, input, set, note));
+    }
     buildDomainPanel($("#panel-ecommerce"), { domain: "ecommerce", title: "Task 1: Medium-criticality automation (e-commerce)", badge: "MEDIUM", badgeClass: "medium",
       lead: "Can AI automate e-commerce work? Yes, in a controlled way: sending an order-status message is very different from issuing a high-value refund or authorizing a payment, and the engine treats them differently.",
       placeholder: "e.g. Automatically refund orders under $50 when customers say the item arrived damaged.",

@@ -6,11 +6,14 @@ Nothing here ever contains stack traces, keys or paths: handlers return only `co
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 
 class AdvisorError(Exception):
     code = "internal_error"
     status_code = 500
     user_message = "Something went wrong on our side. Please try again."
+    headers: ClassVar[dict[str, str] | None] = None  # extra response headers (for example WWW-Authenticate)
 
     def __init__(self, user_message: str | None = None) -> None:
         super().__init__(user_message or self.user_message)
@@ -80,6 +83,25 @@ class RateLimitedError(AdvisorError):
     def __init__(self, user_message: str | None = None, retry_after: int | None = None) -> None:
         super().__init__(user_message)
         self.retry_after = retry_after
+
+
+class CallBudgetExhaustedError(RateLimitedError):
+    """This process has used its allowance of Gemini calls for the current window (see app/budget.py). Nothing was sent to Gemini."""
+
+    code = "call_budget_exhausted"
+    user_message = "This service has used its allowance of Gemini calls for now. Please try again later."
+
+
+class AuthenticationRequiredError(AdvisorError):
+    """An access token is configured (API_ACCESS_TOKEN) and the request did not present the right one."""
+
+    code = "unauthorized"
+    status_code = 401
+    user_message = (
+        "An access token is required for this operation. Enter it in the access token field at the top of the page, "
+        "or send it as 'Authorization: Bearer <token>'."
+    )
+    headers: ClassVar[dict[str, str] | None] = {"WWW-Authenticate": "Bearer"}
 
 
 class UpstreamUnavailableError(AdvisorError):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,11 +25,32 @@ class Settings(BaseSettings):
     # Default (unset): the larger of 240 s and twice the per-attempt timeout.
     gemini_deadline_seconds: float | None = Field(default=None, gt=0, le=1800)
 
+    # Most Gemini calls this process makes per hour in total, retries included (0 = unlimited). It bounds spend whatever the number of clients;
+    # the default is generous for a demonstration (a full report is 5 calls) while capping a runaway at a known number.
+    gemini_max_calls_per_hour: int = Field(default=600, ge=0, le=1_000_000)
+
+    # Optional shared secret. When set, the Gemini-backed routes and /api/metrics require it ("Authorization: Bearer <token>" or "X-API-Key").
+    # It authenticates a deployment, not a person: there are no users or roles. Unset (the default) leaves the demo open, as before.
+    api_access_token: SecretStr | None = Field(default=None, validation_alias="API_ACCESS_TOKEN")
+
     max_input_chars: int = Field(default=1500, ge=50, le=10_000)
     rate_limit_per_minute: int = Field(default=12, ge=1, le=600)
     cache_ttl_seconds: int = Field(default=900, ge=0)
     log_level: str = "INFO"
     cors_origins: str = ""  # comma-separated; empty = same-origin only
+
+    @field_validator("api_access_token", mode="before")
+    @classmethod
+    def _blank_token_means_unset(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _token_is_not_trivially_guessable(self) -> Settings:
+        if self.api_access_token is not None and len(self.api_access_token.get_secret_value().strip()) < 16:
+            raise ValueError(
+                'API_ACCESS_TOKEN must be at least 16 characters (for example the output of: python -c "import secrets; print(secrets.token_urlsafe(24))")'
+            )
+        return self
 
     @model_validator(mode="after")
     def _deadline_covers_one_attempt(self) -> Settings:

@@ -82,7 +82,7 @@ class ResolvedTask:
     notes: list[str]
 
 
-_RETRYABLE_CODES = frozenset({"gemini_unavailable", "gemini_timeout", "rate_limited", "invalid_model_output"})
+_RETRYABLE_CODES = frozenset({"gemini_unavailable", "gemini_timeout", "rate_limited", "call_budget_exhausted", "invalid_model_output"})
 
 
 async def gather_failfast(*awaitables: Awaitable):
@@ -171,7 +171,7 @@ class AdvisorService:
                 notes += inote
                 tier = max(tier, inferred_tier, key=_tier_rank) if domain == Domain.MEDICAL else tier
         else:
-            floor, tier, inote = classify.infer_factors(domain, user_text)
+            floor, tier, inote = classify.infer_factors(domain, user_text, custom=True)
             notes += inote
             title = "Custom task"
             context = "A custom task described by the user (see the untrusted input below)."

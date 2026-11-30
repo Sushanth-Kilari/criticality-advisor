@@ -41,6 +41,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, SecretStr, ValidationError
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
+from app.budget import CallBudget
 from app.config import Settings
 from app.errors import (
     AdvisorError,
@@ -127,6 +128,8 @@ def _status_code(exc: BaseException) -> int | None:
 
 def is_transient(exc: BaseException) -> bool:
     """Retry only genuinely transient faults: rate limits, 5xx, timeouts, connection failures, garbled bodies."""
+    if isinstance(exc, AdvisorError):
+        return False  # our own decisions (budget exhausted, ...) carry an HTTP status attribute and must never be mistaken for a provider fault
     if isinstance(exc, _PERMANENT_TYPES):
         return False
     if isinstance(exc, (*_TRANSIENT_TYPES, _MALFORMED_BODY)):
@@ -269,6 +272,7 @@ class GeminiGateway:
         model_factory: Callable[[], BaseChatModel] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         metrics: Metrics | None = None,
+        budget: CallBudget | None = None,
     ) -> None:
         self._settings = settings
         self._sleep = sleep
@@ -277,6 +281,7 @@ class GeminiGateway:
         self._structured: dict[type[BaseModel], Any] = {}
         self._metrics = metrics or default_metrics
         self._usage = _UsageCallback(self._metrics)
+        self._budget = budget or CallBudget(settings.gemini_max_calls_per_hour, metrics=self._metrics)
         self._slots: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
         self._metrics.gauge_set("gemini_concurrency_limit", settings.gemini_max_concurrency)
 
@@ -329,6 +334,7 @@ class GeminiGateway:
         queued = time.perf_counter()
         async with self._semaphore():  # released on success, failure and cancellation alike
             self._metrics.observe("gemini_queue_wait_seconds", time.perf_counter() - queued)
+            self._budget.acquire()  # counts a call only now that it is really about to be made; raises (never retried) when the allowance is spent
             self._metrics.gauge_add("gemini_inflight", 1)
             started = time.perf_counter()
             try:

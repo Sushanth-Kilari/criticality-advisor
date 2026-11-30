@@ -151,6 +151,10 @@ class SecretScrubFilter(logging.Filter):
         super().__init__()
         self._secrets = known_secrets
 
+    def add_secrets(self, *more: str) -> None:
+        """Teach an existing filter about further secrets (a second app instance in the same process must not leave its secrets unscrubbed)."""
+        self._secrets = tuple(dict.fromkeys((*self._secrets, *more)))
+
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = scrub_secrets(record.getMessage(), *self._secrets)
         record.args = None

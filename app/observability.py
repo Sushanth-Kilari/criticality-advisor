@@ -40,6 +40,23 @@ class RequestIdFilter(logging.Filter):
         return True
 
 
+class AccessLogQueryFilter(logging.Filter):
+    """Uvicorn's access log prints every URL including its query string, so a secret a client puts in a URL would be logged. This removes the
+    query string from those records (the application never takes secrets in a URL; this protects against a client that does)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "?" in args[2]:
+            record.args = (*args[:2], args[2].split("?", 1)[0] + "?[query string removed]", *args[3:])
+        return True
+
+
+def protect_uvicorn_access_log() -> None:
+    logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, AccessLogQueryFilter) for f in logger.filters):
+        logger.addFilter(AccessLogQueryFilter())
+
+
 def _safe_path(path: str) -> str:
     """The route only: printable ASCII, bounded. A 404 path is attacker-controlled, so it is never logged verbatim."""
     cleaned = "".join(ch if 32 < ord(ch) < 127 else "?" for ch in path)

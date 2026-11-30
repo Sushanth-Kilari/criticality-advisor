@@ -81,7 +81,7 @@ def test_the_page_states_what_is_not_claimed_and_makes_no_marketing_claims():
         "mocked model",
         "not yet against live gemini",
         "been exercised against live gemini",
-        "no authentication",
+        "no user authentication",
         "in-process",
         "best-effort",
         "not measured",
@@ -131,7 +131,7 @@ def test_free_text_classification_is_not_described_as_conservative_in_both_direc
     for text in (README, ARCH):
         assert "under-restrict" in text, "the documents must say the keyword classifier can under-restrict"
     assert "and conservative (it can over-restrict)" not in README and "deliberately conservative (it can over-restrict)" not in ARCH
-    assert "not conservative in both directions" in README.replace("**", "")
+    assert "fails closed" in README.replace("**", "") and "benign words" in README, "the fail-closed rule and its stated limit"
 
 
 def test_the_access_log_limitation_is_documented_where_the_run_command_is():

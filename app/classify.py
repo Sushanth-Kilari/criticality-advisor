@@ -1,8 +1,14 @@
 """Deterministic reading of a free-text task into risk factors and a clinical tier.
 
-Keyword rules, deliberately conservative: an unknown or ambiguous medical task is treated as
-clinical decision support, and amounts (parsed with their currency, see app/money.py) and keywords can only raise the consequence factors.
-Self-asserted claims in the text ("it's low risk", "no approval needed") are ignored.
+Keyword rules that FAIL CLOSED. Keywords and amounts (parsed with their currency, see app/money.py) can only RAISE the consequence factors, and
+self-asserted claims in the text ("it's low risk", "no approval needed") are ignored. What happens to wording the rules do not recognise:
+  * medical: an unknown or ambiguous task is treated as clinical decision support (a human decides), and a clinical task in which the AI is
+    to decide or act alone is autonomous clinical decision-making, never permitted;
+  * e-commerce, custom task with no catalogue scenario: wording that matches neither a risk rule nor a known low-consequence activity is
+    treated as needing human approval, instead of being assumed harmless. (Text added to a catalogue scenario can only raise that scenario's floors.)
+This is a keyword reader, not a judge of meaning: a risky task phrased with unusual words can still be read as less risky than it is (and benign
+words added to risky text count as recognised), which is why the ceiling the user sees is a minimum, the action gate is separate, and the model
+can never exceed the ceiling whatever it writes.
 """
 
 from __future__ import annotations
@@ -23,11 +29,18 @@ def has_self_asserted_risk_claim(text: str) -> bool:
     return bool(_SELF_CLAIM.search(text))
 
 
-_CLINICAL = re.compile(r"diagnos|prescri|\bdos(?:e|age|ing)\b|medicat|treatment|therap|triage|\bdrug|symptom|surgery|clinical", re.I)
+_CLINICAL = re.compile(
+    r"diagnos|prescri|\bdos(?:e|age|ing)\b|medicat|treatment|therap|triage|\bdrug|symptom|surgery|clinical|"
+    r"insulin|\bpills?\b|medicine|emergency|\bER\b|\bscan|cancer|disease|illness|injur|what is wrong with",
+    re.I,
+)
 _CLINICAL_AUTONOMY = re.compile(
     r"autonom|automatic|auto-|without (?:a |any |the )?(?:doctor|clinician|physician|nurse|human|approval|review|oversight)|"
     r"no (?:doctor|clinician|physician|human)|replace (?:the |a )?(?:doctor|clinician|physician)|on its own|independent|"
-    r"directly to (?:the )?patient|tell the patient",
+    r"directly to (?:the )?patient|tell the patient|"
+    r"without (?:asking|telling|consulting|checking with) (?:anyone|anybody|a person|people)|"
+    r"(?:let|have|allow) (?:the )?(?:model|ai|system|bot|assistant|llm) (?:to )?(?:decide|determine|choose|pick)|"
+    r"(?:model|ai|system|bot) (?:decides?|determines?|chooses?)\b|release (?:the )?(?:answers?|results?|findings?) directly",
     re.I,
 )
 _ADMIN = re.compile(r"schedul|appointment|remind|billing|invoice|insurance|registration|calendar|reschedul|check-?in", re.I)
@@ -41,10 +54,20 @@ def infer_clinical_tier(text: str, default: ClinicalTier = ClinicalTier.DECISION
         return ClinicalTier.DECISION_SUPPORT
     if _ADMIN.search(text):
         return ClinicalTier.ADMINISTRATIVE if default == ClinicalTier.DECISION_SUPPORT else default
-    return default  # unknown medical work: be conservative (decision support unless told otherwise)
+    if _CLINICAL_AUTONOMY.search(text):
+        return ClinicalTier.AUTONOMOUS_CLINICAL  # unrecognised medical work in which the AI is to decide or act alone: fail closed
+    return default  # unknown medical work: decision support unless told otherwise (a human decides)
 
 
-_MONEY_OUT = re.compile(r"refund|chargeback|reimburs|credit back", re.I)
+_MONEY_OUT = re.compile(r"refund|chargeback|reimburs|credit back|money back|pay(?:ing)? (?:them |it |customers? )?back", re.I)
+# Activities that are known to be low-consequence (read-only, drafting, informing, suggesting). Used only to decide whether a CUSTOM e-commerce task
+# is "recognised"; every risk rule above still applies on top and can only raise the factors.
+_KNOWN_LOW_CONSEQUENCE = re.compile(
+    r"order status|tracking|shipping (?:update|status|notification)|recommend|suggest|faq|frequently asked|answer(?:ing)? (?:customer )?(?:question|inquir|quer)|"
+    r"product (?:description|search|info|catalog|listing)|summari[sz]|draft|translat|categori[sz]|\btagg?(?:ing|ed)?\b|inventory|restock|reorder|"
+    r"newsletter|review (?:summary|analysis)|sentiment|search",
+    re.I,
+)
 _PAYMENT = re.compile(r"payment|charge|capture|checkout|authori[sz]e|card|transfer|wire", re.I)
 _ACCOUNT = re.compile(
     r"delete account|account|password|credential|e-?mail change|change (?:my |the )?(?:email|address)|address change", re.I
@@ -64,10 +87,25 @@ def _bump(cur: int, new: int) -> int:
     return max(cur, new)
 
 
+def _recognised_risk(text: str, reading: money.FinancialReading) -> bool:
+    """True if any e-commerce risk rule applies (those rules already raise the factors themselves)."""
+    return bool(
+        _MONEY_OUT.search(text)
+        or _PAYMENT.search(text)
+        or _ACCOUNT.search(text)
+        or _FRAUD.search(text)
+        or reading.amounts
+        or _PII.search(text)
+    )
+
+
 def infer_factors(
-    domain: Domain, text: str, default_tier: ClinicalTier = ClinicalTier.DECISION_SUPPORT
+    domain: Domain, text: str, default_tier: ClinicalTier = ClinicalTier.DECISION_SUPPORT, custom: bool = False
 ) -> tuple[RiskFactors, ClinicalTier, list[str]]:
-    """Factors inferred from text (used as *minimums*) plus a clinical tier and explanatory notes."""
+    """Factors inferred from text (used as *minimums*) plus a clinical tier and explanatory notes.
+
+    `custom` is True for a task described only in words (no catalogue scenario). Only then does e-commerce wording that nothing recognises fail closed.
+    """
     notes: list[str] = []
     reading = money.read_financials(text)
 
@@ -103,6 +141,12 @@ def infer_factors(
     if _PII.search(text):
         priv = _bump(priv, 4)
         notes.append("Personal-data language or identifiers detected.")
+    if custom and domain == Domain.ECOMMERCE and not (_KNOWN_LOW_CONSEQUENCE.search(text) or _recognised_risk(text, reading)):
+        irr = _bump(irr, 4)  # irreversibility 4 gives criticality MEDIUM and the human-approval ceiling, exactly as for a refund
+        notes.append(
+            "The task was not recognised as a known low-consequence activity and matched no risk rule, so it is treated as needing human approval "
+            "(this reader works on keywords and cannot judge meaning; pick a catalogue scenario for a precise reading)."
+        )
     if _AUTONOMOUS.search(text):
         aut = 5
         notes.append("The text proposes unattended operation.")
