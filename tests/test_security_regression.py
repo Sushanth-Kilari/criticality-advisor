@@ -543,7 +543,9 @@ def test_with_configured_origins_only_those_exact_origins_are_allowed_and_never_
             "Access-Control-Request-Headers": "Authorization",
         },
     )
-    assert pre.status_code == 400  # a method and header the application does not use are refused
+    assert (
+        pre.status_code == 400
+    )  # DELETE is a method the application does not use, so it is refused (header rules: tests/test_cors_and_token.py)
 
 
 # ====================================================================== 9. the repository itself

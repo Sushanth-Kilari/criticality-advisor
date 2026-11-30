@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import logging
 import math
 import time
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
@@ -106,16 +107,82 @@ class SecureFastAPI(FastAPI):
         )
 
 
-class RateLimiter:
-    """Sliding-window limiter per client (in-process: fine for one worker; use a shared store behind many)."""
+OVERFLOW_CLIENT = "*overflow*"  # not a possible peer address, so no real client can collide with it
 
-    def __init__(self, limit: int, window: float = 60.0, clock: Callable[[], float] = time.monotonic) -> None:
+
+def client_key(host: str) -> str:
+    """The identity a client is limited under. An IPv6 address is reduced to its /64, because one subscriber is normally given a whole /64
+    and could otherwise present 2**64 'different' clients; an IPv4-mapped IPv6 address counts as its IPv4 address. Anything that is
+    not an IP literal (a test client's name, 'unknown') is used as it is. X-Forwarded-For is deliberately never read: a client can write it."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+class RateLimiter:
+    """Sliding-window limiter per client (in-process: fine for one worker; use a shared store behind many).
+
+    Memory is bounded. At most `max_clients` entries exist at once (one of them is the overflow bucket), each holding at most `limit` timestamps. When the table
+    is full, entries that have gone idle for a whole window are dropped first (at most once a second, so a flood cannot make every
+    request pay for a sweep). If it is still full, a client that is not yet tracked is counted in ONE shared overflow bucket that has
+    the same limit: it is throttled, never waved through, and a flood of unique addresses cannot grow the table or earn each address a
+    fresh allowance. The price is deliberate: while the table is full of recently active clients, new clients share one allowance and may
+    see 429 until a tracked client falls idle. Clients already tracked are not affected."""
+
+    def __init__(
+        self,
+        limit: int,
+        window: float = 60.0,
+        clock: Callable[[], float] = time.monotonic,
+        max_clients: int = 10_000,
+        on_overflow: Callable[[], None] | None = None,
+    ) -> None:
+        if max_clients < 2:
+            raise ValueError("max_clients must be at least 2 (one slot is the shared overflow bucket)")
         self._limit, self._window, self._clock = limit, window, clock
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._max_clients, self._on_overflow = max_clients, on_overflow
+        self._hits: dict[str, deque[float]] = {}
+        self._last_sweep = float("-inf")
+
+    @property
+    def tracked_clients(self) -> int:
+        return len(self._hits)
+
+    def _is_idle(self, q: deque[float], now: float) -> bool:
+        return not q or now - q[-1] > self._window
+
+    def _sweep(self, now: float) -> None:
+        self._last_sweep = now
+        for k in [k for k, q in self._hits.items() if self._is_idle(q, now)]:
+            del self._hits[k]
+
+    def _has_room(self) -> bool:
+        real = len(self._hits) - (OVERFLOW_CLIENT in self._hits)  # one slot of max_clients is always kept for the overflow bucket
+        return real < self._max_clients - 1
+
+    def _slot_for(self, client: str, now: float) -> str:
+        if client in self._hits or self._has_room():
+            return client
+        if now - self._last_sweep >= 1.0:
+            self._sweep(now)
+            if self._has_room():
+                return client
+        if self._on_overflow is not None:
+            self._on_overflow()
+        return OVERFLOW_CLIENT
 
     def check(self, client: str, cost: int = 1) -> None:
         now = self._clock()
-        q = self._hits[client]
+        key = self._slot_for(client_key(client), now)
+        q = self._hits.get(key)
+        if q is None:
+            q = deque()
         while q and now - q[0] > self._window:
             q.popleft()
         if len(q) + cost > self._limit:
@@ -124,9 +191,7 @@ class RateLimiter:
             frees_at = q[min(needed, len(q)) - 1] + self._window if q else now + self._window
             raise RateLimitedError(retry_after=max(1, math.ceil(frees_at - now)))
         q.extend([now] * cost)
-        if len(self._hits) > 5000:  # bound memory: drop idle clients
-            for k in [k for k, v in self._hits.items() if not v or now - v[-1] > self._window]:
-                del self._hits[k]
+        self._hits[key] = q  # a rejected request never creates an entry
 
 
 def _configure_logging(settings: Settings) -> None:
@@ -153,8 +218,13 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     _configure_logging(settings)
     registry = registry or default_metrics
     service = AdvisorService(gateway or GeminiGateway(settings, metrics=registry), settings, metrics=registry)
-    limiter = RateLimiter(settings.rate_limit_per_minute)
-    auth_failures = RateLimiter(10)  # failed token attempts per client per minute; a correct token is never counted or blocked
+
+    def overflowed() -> None:
+        registry.inc("rate_limit_overflow_total")
+
+    limiter = RateLimiter(settings.rate_limit_per_minute, max_clients=settings.rate_limit_max_clients, on_overflow=overflowed)
+    # failed token attempts per client per minute; a correct token is never counted or blocked
+    auth_failures = RateLimiter(10, max_clients=settings.rate_limit_max_clients, on_overflow=overflowed)
     token = settings.api_access_token.get_secret_value().strip() if settings.api_access_token else None
     # Interactive docs are disabled: Swagger UI loads scripts from a CDN, which the strict CSP (and a small attack surface) forbids.
     # The universal limit is BodyLimitMiddleware (SecureFastAPI): it bounds the stream before any route runs. FastAPI's own
@@ -190,8 +260,15 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
         return Depends(dep)
 
     if settings.cors_origin_list:
+        # Only the listed origins, only the methods the API uses, and only the headers a browser client needs: the body type and the two
+        # ways of presenting the optional access token. No wildcard and no credentials (cookies are never used), so a page on another
+        # origin gets nothing it was not explicitly given. CORS only lets a browser READ the answer: the token is still checked by the app.
         app.add_middleware(
-            CORSMiddleware, allow_origins=settings.cors_origin_list, allow_methods=["GET", "POST"], allow_headers=["Content-Type"]
+            CORSMiddleware,
+            allow_origins=settings.cors_origin_list,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "Authorization", "X-API-Key"],
+            allow_credentials=False,
         )
 
     def error_body(code: str, message: str, **extra) -> dict:

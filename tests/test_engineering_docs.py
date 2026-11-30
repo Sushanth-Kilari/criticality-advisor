@@ -121,10 +121,45 @@ BENCH_SCRIPT = " ".join(re.sub(r'"\s*\n\s*"', "", (ROOT / "scripts" / "benchmark
 
 
 def test_the_ci_statement_names_the_run_that_actually_passed_and_the_python_versions_it_covered():
-    assert "e49279e" in README and "actions/runs/46423899072" in README and "Python 3.11, 3.12 and 3.13" in README
-    assert "becf45c" not in README, "the older run was superseded"
-    assert "first CI run is still to come" not in README
-    assert "a later commit may not have been run yet" in README
+    assert "`24cb149`" in README and "actions/runs/46470853046" in README and "Python 3.11, 3.12 and 3.13" in README
+    for what in (
+        "Ruff lint",
+        "Ruff format check",
+        "syntax checks",
+        "browser-smoke",
+        "evidence freshness",
+        "dependency vulnerability audit",
+    ):
+        assert what in README.replace("generated-evidence freshness", "evidence freshness"), what
+    for stale in (
+        "e49279e",
+        "46423899072",
+        "becf45c",
+        "first CI run is still to come",
+        "a later commit may not have been run yet",
+        "later commit may not",
+    ):
+        assert stale not in README, f"stale CI wording: {stale}"
+    assert "makes no live Gemini API calls" in README
+
+
+def test_the_documents_state_the_test_counts_with_the_right_word_for_the_live_tests():
+    """pytest.ini deselects the live tests (`-m "not live"`), so the default run says "deselected"; only a run that overrides addopts says "skipped"."""
+    quality = " ".join((ROOT / "docs" / "ENGINEERING_QUALITY.md").read_text(encoding="utf-8").split())
+    assert "deselected" in quality and "skipped" in quality and 'addopts=""' in quality
+    assert re.search(r"\d+ passed, 4 deselected", quality) and re.search(r"\d+ passed, 4 skipped", quality)
+    assert "deselected" in README
+
+
+def test_the_cors_and_rate_limiter_changes_are_documented_with_their_trade_offs():
+    deployment = " ".join((ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8").split())
+    quality = " ".join((ROOT / "docs" / "ENGINEERING_QUALITY.md").read_text(encoding="utf-8").split())
+    env = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "RATE_LIMIT_MAX_CLIENTS" in README and "RATE_LIMIT_MAX_CLIENTS" in deployment and "RATE_LIMIT_MAX_CLIENTS" in env
+    assert "overflow" in README and "genuine new clients share" in README and "X-Forwarded-For" in README
+    assert "X-API-Key" in README and "Authorization" in README and "No wildcard" in README
+    assert "tests/test_cors_and_token.py" in quality and "tests/test_rate_limiter_bounds.py" in quality
+    assert "CORS only decides what a browser may read" in quality
 
 
 def test_free_text_classification_is_not_described_as_conservative_in_both_directions():

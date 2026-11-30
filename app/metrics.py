@@ -26,6 +26,7 @@ COUNTERS = frozenset(
         "gemini_timeouts_total",
         "gemini_budget_rejections_total",
         "auth_rejections_total",
+        "rate_limit_overflow_total",
         "cache_hits_total",
         "cache_misses_total",
         "cache_dedup_joins_total",

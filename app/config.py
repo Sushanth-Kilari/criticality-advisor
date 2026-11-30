@@ -35,6 +35,9 @@ class Settings(BaseSettings):
 
     max_input_chars: int = Field(default=1500, ge=50, le=10_000)
     rate_limit_per_minute: int = Field(default=12, ge=1, le=600)
+    # Most distinct clients the rate limiter tracks at once. Beyond it, clients not yet tracked share ONE overflow allowance (throttled, never
+    # exempt), so memory stays bounded however many addresses a flood uses. Worst case is about max_clients x rate_limit_per_minute timestamps.
+    rate_limit_max_clients: int = Field(default=10_000, ge=2, le=1_000_000)
     cache_ttl_seconds: int = Field(default=900, ge=0)
     log_level: str = "INFO"
     cors_origins: str = ""  # comma-separated; empty = same-origin only
