@@ -49,6 +49,10 @@ Steps 7 to 9 produced no model answer; they were Google-side capacity or quota r
 - Other models. `gemini-3.8-flash` returned 503 and 504 during this session; that may have been temporary load, and it was not verified for the full analysis. The default
   is now `gemini-3.6-flash`, the model that passed. Google's model page listed `gemini-3.6-flash` as Stable with no shutdown date when it was read; confirm for your account.
 
+## Changes made after these live runs (not re-verified live)
+
+On 30 November 2026 the gateway and service were changed: a cap on concurrent Gemini calls, a hard timeout and a per-analysis deadline, a token-usage callback, a different error mapping (HTTP 400 is now `upstream_rejected_request`), per-level caching and cancellation-safe caching, and partial reports. These are covered by deterministic tests (`tests/test_resilience_matrix.py`, `tests/test_concurrency_limit.py`, `tests/test_cache_behaviour.py`, `tests/test_observability.py`) and by the existing real-client-against-local-server suite, but **none of the live results above was re-run after them**. Re-run `pytest -m live` before relying on the live path; the token-usage callback in particular has only been tested with synthetic provider output.
+
 ## Reproduce
 
 ```powershell

@@ -8,6 +8,10 @@ constrained decoding, composed with a `ChatPromptTemplate` through LCEL (`prompt
 Retries: only genuinely transient failures (429, 5xx, timeouts, connection errors) are retried,
 with exponential backoff plus jitter and a hard attempt limit. Authentication, permission,
 not-found, invalid-request and output-validation problems are permanent and never retried.
+
+Lifecycle of one call (see `GeminiGateway._attempt`): wait for a free slot (bounded concurrency), then call Gemini under a hard
+timeout, record duration/queue wait/token usage (only when the provider reports it), and let tenacity decide whether a failure is
+worth another attempt. Cancellation (`asyncio.CancelledError`) is never caught or retried: it releases the slot and propagates.
 """
 
 from __future__ import annotations
@@ -17,9 +21,11 @@ import importlib
 import json
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, TypeVar
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import (
     ModelAPIError,
     ModelAuthenticationError,
@@ -30,6 +36,7 @@ from langchain_core.exceptions import (
     OutputParserException,
 )
 from langchain_core.language_models import BaseChatModel
+from langchain_core.outputs import LLMResult
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, SecretStr, ValidationError
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
@@ -39,12 +46,15 @@ from app.errors import (
     AdvisorError,
     AuthenticationFailedError,
     ConfigurationError,
-    InvalidInputError,
     ModelUnavailableError,
     OutputValidationError,
     RateLimitedError,
+    UpstreamRejectedError,
+    UpstreamTimeoutError,
     UpstreamUnavailableError,
 )
+from app.metrics import Metrics
+from app.metrics import metrics as default_metrics
 from app.safety import scrub_secrets
 
 log = logging.getLogger("advisor.llm")
@@ -71,6 +81,11 @@ def _transport_error_types() -> tuple[type[BaseException], ...]:
 
 
 _TRANSPORT_ERRORS = _transport_error_types()
+_TIMEOUT_TYPES: tuple[type[BaseException], ...] = (
+    TimeoutError,
+    *(t for t in _TRANSPORT_ERRORS if t.__name__ == "TimeoutException"),
+)
+UPSTREAM_RATE_LIMIT_HINT_SECONDS = 30  # a hint for Retry-After: Google's own retry delay is not parsed
 _TRANSIENT_TYPES: tuple[type[BaseException], ...] = (
     ModelRateLimitError,
     ModelAPIError,
@@ -164,14 +179,18 @@ def translate_error(exc: BaseException, *secrets: str) -> AdvisorError:
         return AuthenticationFailedError()
     if isinstance(exc, ModelNotFoundError):
         return ModelUnavailableError()
-    if isinstance(exc, ModelRateLimitError):
-        return RateLimitedError()
+    if isinstance(exc, ModelRateLimitError) or _status_code(exc) == 429:
+        return RateLimitedError(retry_after=UPSTREAM_RATE_LIMIT_HINT_SECONDS)
     if isinstance(exc, ModelInvalidRequestError):
-        return InvalidInputError("Gemini could not process this request (it may be too large or unsupported). Try a shorter input.")
+        # HTTP 400 from Gemini: the request is built by this server, so this is a server-side defect (found live: an unservable
+        # schema), not user input. It must not be reported to the user as "your input is wrong".
+        return UpstreamRejectedError()
     if isinstance(exc, (OutputParserException, ValidationError)):
         err = OutputValidationError()
         err.detail = validation_diagnostics(exc)
         return err
+    if _status_code(exc) == 504 or any(isinstance(e, _TIMEOUT_TYPES) for e in _chain(exc)):
+        return UpstreamTimeoutError()
     if is_transient(exc):
         return UpstreamUnavailableError()
     return AdvisorError()
@@ -218,18 +237,55 @@ class ModelGateway(Protocol):
     def model_name(self) -> str: ...
 
 
+_HARD_TIMEOUT_GRACE_SECONDS = 5.0  # backstop beyond the transport timeout (which restarts whenever bytes keep trickling in)
+
+
+class _UsageCallback(BaseCallbackHandler):
+    """Records provider-reported token usage. It never estimates: if the provider reports nothing, nothing is recorded."""
+
+    run_inline = True  # a trivial counter: no thread hop
+
+    def __init__(self, metrics: Metrics) -> None:
+        self._metrics = metrics
+
+    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
+        for generations in response.generations:
+            for generation in generations:
+                usage = getattr(getattr(generation, "message", None), "usage_metadata", None)
+                if not isinstance(usage, dict):
+                    continue
+                tokens_in, tokens_out = usage.get("input_tokens"), usage.get("output_tokens")
+                if isinstance(tokens_in, int) and isinstance(tokens_out, int) and tokens_in >= 0 and tokens_out >= 0:
+                    self._metrics.inc("tokens_input_total", tokens_in)
+                    self._metrics.inc("tokens_output_total", tokens_out)
+                    self._metrics.inc("token_usage_reported_calls_total")
+                    return
+
+
 class GeminiGateway:
     def __init__(
         self,
         settings: Settings,
         model_factory: Callable[[], BaseChatModel] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        metrics: Metrics | None = None,
     ) -> None:
         self._settings = settings
         self._sleep = sleep
         self._model_factory = model_factory or self._default_factory
         self._model: BaseChatModel | None = None  # created once, reused for every request
         self._structured: dict[type[BaseModel], Any] = {}
+        self._metrics = metrics or default_metrics
+        self._usage = _UsageCallback(self._metrics)
+        self._slots: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
+        self._metrics.gauge_set("gemini_concurrency_limit", settings.gemini_max_concurrency)
+
+    def _semaphore(self) -> asyncio.Semaphore:
+        """One semaphore per running event loop (a semaphore must not be shared between loops)."""
+        loop = asyncio.get_running_loop()
+        if self._slots is None or self._slots[0] is not loop:
+            self._slots = (loop, asyncio.Semaphore(self._settings.gemini_max_concurrency))
+        return self._slots[1]
 
     @property
     def model_name(self) -> str:
@@ -268,23 +324,50 @@ class GeminiGateway:
             self._structured[schema] = self._get_model().with_structured_output(gemini_json_schema(schema), method="json_schema")
         return self._structured[schema]
 
+    async def _attempt(self, chain: Any, variables: dict[str, Any]) -> Any:
+        """ONE call to Gemini: wait for a free slot, call under a hard timeout, record what happened. No retry logic here."""
+        queued = time.perf_counter()
+        async with self._semaphore():  # released on success, failure and cancellation alike
+            self._metrics.observe("gemini_queue_wait_seconds", time.perf_counter() - queued)
+            self._metrics.gauge_add("gemini_inflight", 1)
+            started = time.perf_counter()
+            try:
+                async with asyncio.timeout(self._settings.gemini_timeout_seconds + _HARD_TIMEOUT_GRACE_SECONDS):
+                    return await chain.ainvoke(variables, config={"callbacks": [self._usage]})
+            except asyncio.CancelledError:
+                raise  # never counted as a failure, never retried
+            except BaseException as exc:
+                self._metrics.inc("gemini_call_errors_total")
+                if isinstance(exc, TimeoutError):
+                    self._metrics.inc("gemini_timeouts_total")
+                raise
+            finally:
+                self._metrics.gauge_add("gemini_inflight", -1)
+                self._metrics.inc("gemini_calls_total")
+                self._metrics.observe("gemini_call_seconds", time.perf_counter() - started)
+
     async def ainvoke_structured(self, prompt: ChatPromptTemplate, variables: dict[str, Any], schema: type[T]) -> T:
         chain = prompt | self._structured_for(schema)  # LCEL: template -> Gemini (schema-constrained)
+
+        def before_sleep(rs: Any) -> None:
+            self._metrics.inc("gemini_retries_total")
+            log.warning(
+                "transient Gemini failure; retrying (attempt %s of %s): %s",
+                rs.attempt_number,
+                self._settings.gemini_max_attempts,
+                describe_failure(rs.outcome.exception(), *self._secrets()),
+            )
+
         retrying = AsyncRetrying(
             stop=stop_after_attempt(self._settings.gemini_max_attempts),
             wait=wait_exponential_jitter(initial=1.0, max=15.0, jitter=1.0),
             retry=retry_if_exception(is_transient),
             reraise=True,
             sleep=self._sleep,
-            before_sleep=lambda rs: log.warning(
-                "transient Gemini failure; retrying (attempt %s of %s): %s",
-                rs.attempt_number,
-                self._settings.gemini_max_attempts,
-                describe_failure(rs.outcome.exception(), *self._secrets()),
-            ),
+            before_sleep=before_sleep,
         )
         try:
-            result = await retrying(chain.ainvoke, variables)
+            result = await retrying(self._attempt, chain, variables)
         except Exception as exc:  # noqa: BLE001 - the provider boundary: every failure becomes a safe AdvisorError, details only in the log
             err = translate_error(exc, *self._secrets())
             log.error("Gemini call failed (%s): %s", err.code, describe_failure(exc, *self._secrets()))

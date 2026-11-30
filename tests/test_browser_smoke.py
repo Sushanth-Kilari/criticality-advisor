@@ -13,6 +13,7 @@ Select a specific channel with BROWSER_CHANNEL=msedge|chrome. Run only these wit
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 
@@ -328,3 +329,39 @@ def test_without_a_key_every_gemini_module_says_what_is_needed_instead_of_preten
     alert.wait_for(timeout=WAIT)
     assert "Gemini is not configured" in alert.inner_text()
     assert panel.get_by_text("Realistic assessment").count() == 0  # no fabricated comparison appears
+
+
+# ------------------------------------------------------------------------ resilience in the interface (engineering remediation)
+
+
+@pytest.fixture(scope="module")
+def base_url_partial_failure():
+    """The real application whose Task 3 (quantum) model calls always fail: the report must say so instead of pretending."""
+    from tests.test_resilience_matrix import SelectiveGateway
+
+    server, thread, url = _serve(create_app(_settings("placeholder-key-for-ui-test"), SelectiveGateway({"QuantumLevelLLM"})))
+    yield url
+    server.should_exit = True
+    thread.join(timeout=10)
+
+
+def test_a_partial_report_is_announced_and_shows_no_invented_section(page, base_url_partial_failure):
+    panel = open_tab(page, base_url_partial_failure, "report")
+    panel.get_by_role("button", name="Generate consolidated report").click()
+    alert = panel.get_by_role("alert")
+    alert.wait_for(timeout=WAIT)
+    assert "Partial report" in alert.inner_text() and "quantum" in alert.inner_text() and "nothing was invented" in alert.inner_text()
+    text = " ".join(panel.inner_text().split())
+    assert "PARTIAL REPORT" in text and "NOT GENERATED" in text
+    assert "Five advantages" in text  # the two sections that did succeed are present
+    assert panel.get_by_role("button", name="Download Markdown").is_visible()
+    assert page.problems == [], page.problems
+
+
+def test_an_error_shown_to_the_user_carries_a_reference_for_the_operator(page, base_url_without_key):
+    panel = open_tab(page, base_url_without_key, "ecommerce")
+    panel.locator("#ecommerce-scenario").select_option("ecom-refund-high")
+    panel.get_by_role("button", name="Analyse with Gemini").click()
+    alert = panel.get_by_role("alert")
+    alert.wait_for(timeout=WAIT)
+    assert "Gemini is not configured" in alert.inner_text() and re.search(r"\(reference: [0-9a-f]{32}\)", alert.inner_text())

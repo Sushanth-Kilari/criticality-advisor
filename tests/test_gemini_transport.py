@@ -25,10 +25,10 @@ from app import prompts
 from app.config import Settings
 from app.errors import (
     AuthenticationFailedError,
-    InvalidInputError,
     ModelUnavailableError,
     OutputValidationError,
     RateLimitedError,
+    UpstreamRejectedError,
     UpstreamUnavailableError,
 )
 from app.llm import GeminiGateway, describe_failure, is_transient, validation_diagnostics
@@ -192,7 +192,11 @@ async def test_temporary_server_failure_exhaustion_maps_to_unavailable(server):
     [
         (401, "UNAUTHENTICATED", AuthenticationFailedError),  # invalid API key
         (403, "PERMISSION_DENIED", AuthenticationFailedError),  # permission denial
-        (400, "INVALID_ARGUMENT", InvalidInputError),  # malformed request
+        (
+            400,
+            "INVALID_ARGUMENT",
+            UpstreamRejectedError,
+        ),  # a 400 means the request THIS SERVER built was rejected: a server defect, not user input
         (404, "NOT_FOUND", ModelUnavailableError),  # retired / unknown model
     ],
 )

@@ -44,6 +44,13 @@ The numbers in the last column are deliberately not given: a timeout that is cor
 another, so choose each from measurement, and re-test after any change that the 413 behaviour, the security headers, and the model-call
 budget still hold.
 
+## Concurrency, deadlines and metrics
+
+- `GEMINI_MAX_CONCURRENCY` (default 4) caps Gemini calls in flight **per process**. With several workers the real cap is workers x the setting, and each worker has its own cache and rate-limit budget; size the setting against the provider's quota, not against this application.
+- `GEMINI_DEADLINE_SECONDS` bounds one analysis end to end. Keep a proxy or client timeout **longer** than it, or users will see the proxy's error instead of `gemini_timeout`.
+- `GET /api/metrics` is unauthenticated and returns only aggregate counters and durations (tested to contain no prompts, patient data, keys or headers). Still restrict it at the proxy; it reveals traffic volume and failure rates.
+- Every response has `X-Request-ID`; a valid inbound id (8 to 64 characters of letters, digits, `.`, `_`, `-`) is kept so a proxy can supply its own, anything else is replaced. The id is also in every log line and in error bodies.
+
 ## Verifying a deployment
 
 - Send an oversized chunked body with no `Content-Length` to `POST /api/quantum`: expect 413 and no model call.

@@ -67,15 +67,44 @@ class ModelUnavailableError(AdvisorError):
 
 
 class RateLimitedError(AdvisorError):
+    """Too many requests: this application's own limiter, or a 429 from Gemini (a quota or per-minute limit).
+
+    `retry_after` (seconds) becomes a `Retry-After` header. For this application's own limiter it is exact; for a Gemini 429 it is
+    only a hint, because the provider's retry delay is not parsed.
+    """
+
     code = "rate_limited"
     status_code = 429
     user_message = "Too many requests right now. Please wait a moment and try again."
+
+    def __init__(self, user_message: str | None = None, retry_after: int | None = None) -> None:
+        super().__init__(user_message)
+        self.retry_after = retry_after
 
 
 class UpstreamUnavailableError(AdvisorError):
     code = "gemini_unavailable"
     status_code = 503
-    user_message = "Gemini is temporarily unavailable or timed out. Please try again shortly."
+    user_message = "Gemini is temporarily unavailable. Please try again shortly."
+
+
+class UpstreamTimeoutError(UpstreamUnavailableError):
+    """A Gemini call (or the whole bounded retry budget for one analysis) ran out of time. Distinct from an outage: 504."""
+
+    code = "gemini_timeout"
+    status_code = 504
+    user_message = "Gemini did not answer in time. Please try again; a retry may be faster."
+
+
+class UpstreamRejectedError(AdvisorError):
+    """Gemini answered HTTP 400. The request is built by this server, so this is a server-side defect (for example a schema
+    Gemini cannot serve), not something the user typed. Never retried; always logged at ERROR for the operator."""
+
+    code = "upstream_rejected_request"
+    status_code = 502
+    user_message = (
+        "Gemini rejected the request this server sent. This is a server-side problem, not your input; it has been logged for the operator."
+    )
 
 
 class OutputValidationError(AdvisorError):

@@ -368,9 +368,23 @@ class QuantumAnswerResult(BaseModel):
     generated_at: str
 
 
+class FailedSection(BaseModel):
+    """One part of the consolidated report that could not be produced. Safe to show: a code and a fixed message, never raw errors."""
+
+    section: Literal["ecommerce", "medical", "quantum"]
+    code: str
+    message: str
+    retryable: bool
+
+
 class ConsolidatedReport(BaseModel):
-    ecommerce: DomainAssessmentResult
-    medical: DomainAssessmentResult
-    quantum: QuantumResult
+    """`status` is "complete" only when all three sections were produced; otherwise "partial" and `failed_sections` says which and why.
+    A missing section is None, never an empty or invented one."""
+
+    status: Literal["complete", "partial"] = "complete"
+    ecommerce: DomainAssessmentResult | None
+    medical: DomainAssessmentResult | None
+    quantum: QuantumResult | None
+    failed_sections: list[FailedSection] = Field(default_factory=list)
     markdown: str
     generated_at: str

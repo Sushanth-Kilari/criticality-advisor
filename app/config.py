@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,12 +17,29 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = Field(default=90, gt=0, le=300)
     gemini_max_attempts: int = Field(default=3, ge=1, le=6)
     gemini_max_output_tokens: int = Field(default=16384, ge=512, le=65536)
+    # Upper bound on Gemini calls in flight at once (the consolidated report asks for up to five in parallel). Calls above the
+    # limit wait their turn; the wait counts against the deadline below.
+    gemini_max_concurrency: int = Field(default=4, ge=1, le=32)
+    # Budget for ONE analysis end to end: every attempt, every backoff, the repair attempt and any wait for a free slot.
+    # Without it the worst case is (attempts x 2 for the repair) x per-attempt timeout, about nine minutes with the defaults.
+    # Default (unset): the larger of 240 s and twice the per-attempt timeout.
+    gemini_deadline_seconds: float | None = Field(default=None, gt=0, le=1800)
 
     max_input_chars: int = Field(default=1500, ge=50, le=10_000)
     rate_limit_per_minute: int = Field(default=12, ge=1, le=600)
     cache_ttl_seconds: int = Field(default=900, ge=0)
     log_level: str = "INFO"
     cors_origins: str = ""  # comma-separated; empty = same-origin only
+
+    @model_validator(mode="after")
+    def _deadline_covers_one_attempt(self) -> Settings:
+        if self.gemini_deadline_seconds is not None and self.gemini_deadline_seconds < self.gemini_timeout_seconds:
+            raise ValueError("GEMINI_DEADLINE_SECONDS must be at least GEMINI_TIMEOUT_SECONDS, or no attempt could ever finish")
+        return self
+
+    @property
+    def effective_deadline_seconds(self) -> float:
+        return self.gemini_deadline_seconds if self.gemini_deadline_seconds is not None else max(240.0, 2 * self.gemini_timeout_seconds)
 
     @property
     def gemini_configured(self) -> bool:

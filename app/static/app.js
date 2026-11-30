@@ -36,7 +36,8 @@ async function api(path, body) {
   try { data = await res.json(); } catch { /* non-JSON error body */ }
   if (!res.ok) {
     const problems = data?.error?.problems?.map((p) => `${p.field}: ${p.message}`).join("; ");
-    throw new Error((data?.error?.message || `Request failed (${res.status}).`) + (problems ? ` (${problems})` : ""));
+    const ref = data?.error?.request_id && data.error.request_id !== "-" ? ` (reference: ${data.error.request_id})` : "";
+    throw new Error((data?.error?.message || `Request failed (${res.status}).`) + (problems ? ` (${problems})` : "") + ref);
   }
   return data;
 }
@@ -389,7 +390,10 @@ function buildReportPanel(root) {
     out.replaceChildren(); busy(btn, true, "Running all three modules… (can take several minutes)");
     try {
       const rep = await api("/api/report", { ecommerce: { scenario_id: eSel.value }, medical: { scenario_id: mSel.value } });
+      const failed = rep.failed_sections || [];
       out.replaceChildren(
+        rep.status === "partial" ? h("div", { class: "notice warn", role: "alert" }, h("b", {}, "Partial report. "),
+          `${failed.map((f) => `${label(f.section)} (${f.message}${f.retryable ? " Retrying may work." : ""})`).join(" ")} The sections shown are complete and validated; nothing was invented for the missing ones.`) : null,
         h("div", { class: "row" },
           h("button", { class: "btn secondary", type: "button", onclick: () => download("criticality-advisor-report.md", rep.markdown, "text/markdown") }, "Download Markdown"),
           h("button", { class: "btn secondary", type: "button", onclick: () => download("criticality-advisor-report.json", JSON.stringify(rep, null, 2), "application/json") }, "Download JSON"),

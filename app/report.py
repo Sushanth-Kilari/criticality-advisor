@@ -8,8 +8,9 @@ Model-written text is escaped so a downstream Markdown viewer cannot be made to 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
-from app.schemas import DomainAssessmentResult, ProCon, QuantumResult
+from app.schemas import DomainAssessmentResult, FailedSection, ProCon, QuantumResult
 from app.sources import Source, resolve
 
 _ESC = re.compile(r"([<>\[\]|`])")
@@ -163,20 +164,66 @@ LIMITATIONS = [
 ]
 
 
-def build_report(ecom: DomainAssessmentResult, med: DomainAssessmentResult, quantum: QuantumResult, generated: str) -> str:
-    ids = {s.id for s in ecom.sources} | {s.id for s in med.sources} | {s.id for lv in quantum.levels for s in lv.sources}
+def _missing_section(num: int, heading: str, failure: FailedSection | None) -> list[str]:
+    reason = (
+        f" (error code `{failure.code}`; {'retry is likely to work' if failure.retryable else 'retrying will not help until the cause is fixed'})"
+        if failure
+        else ""
+    )
+    return [
+        f"## Task {num}: {heading}",
+        "",
+        f"**NOT GENERATED.** This section could not be produced{reason}. Nothing has been invented in its place.",
+        "",
+    ]
+
+
+def build_report(
+    ecom: DomainAssessmentResult | None,
+    med: DomainAssessmentResult | None,
+    quantum: QuantumResult | None,
+    generated: str,
+    failures: Sequence[FailedSection] = (),
+) -> str:
+    by_section = {f.section: f for f in failures}
+    ids: set[str] = set()
+    if ecom:
+        ids |= {s.id for s in ecom.sources}
+    if med:
+        ids |= {s.id for s in med.sources}
+    if quantum:
+        ids |= {s.id for lv in quantum.levels for s in lv.sources}
+    model = next((x.model for x in (ecom, med, quantum) if x is not None), "unavailable")
     lines = [
         "# Criticality-Aware AI Automation Advisor: consolidated report",
         "",
-        f"Generated {generated} · model `{e(ecom.model)}` · synthetic data only · AI-generated, human review required",
+        f"Generated {generated} · model `{e(model)}` · synthetic data only · AI-generated, human review required",
         "",
+        *(
+            [
+                "> **PARTIAL REPORT.** "
+                + ", ".join(sorted(by_section))
+                + " could not be generated; the sections below that are present are complete and validated. Do not treat this as a full report.",
+                "",
+            ]
+            if failures
+            else []
+        ),
         "> **How to read this report.** *Evidence layer* items are computed by application code or cite the verified source "
         "registry. *Model analysis* is Gemini's structured, validated explanation. *Recommendation* is opinion. "
         "Nothing here is medical, legal or financial advice.",
         "",
-        *_domain_section(1, "Medium-criticality automation (e-commerce)", ecom),
-        *_domain_section(2, "High-criticality automation (medical, synthetic data)", med),
-        *_quantum_section(quantum),
+        *(
+            _domain_section(1, "Medium-criticality automation (e-commerce)", ecom)
+            if ecom
+            else _missing_section(1, "Medium-criticality automation (e-commerce)", by_section.get("ecommerce"))
+        ),
+        *(
+            _domain_section(2, "High-criticality automation (medical, synthetic data)", med)
+            if med
+            else _missing_section(2, "High-criticality automation (medical, synthetic data)", by_section.get("medical"))
+        ),
+        *(_quantum_section(quantum) if quantum else _missing_section(3, "Classical AI vs quantum computing", by_section.get("quantum"))),
         *_references(resolve(ids)),
         "## Evidence limitations and assumptions",
         "",

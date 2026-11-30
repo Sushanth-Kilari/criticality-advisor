@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -22,7 +23,10 @@ from app.body_limit import BodyLimitMiddleware
 from app.config import Settings, get_settings
 from app.errors import AdvisorError, RateLimitedError
 from app.llm import GeminiGateway, ModelGateway
-from app.safety import SecretScrubFilter, scrub_secrets
+from app.metrics import Metrics
+from app.metrics import metrics as default_metrics
+from app.observability import ObservabilityMiddleware, RequestIdFilter, request_id_var
+from app.safety import SecretScrubFilter
 from app.scenarios import scenarios_for
 from app.schemas import (
     ActionDecision,
@@ -84,14 +88,21 @@ class SecurityHeadersMiddleware:
 
 
 class SecureFastAPI(FastAPI):
-    """FastAPI with the security headers on every response and the universal body limit, both outermost.
+    """FastAPI with the security headers, request tracing and the universal body limit, all outside the framework.
 
-    Order, outermost first: security headers -> body limit -> FastAPI (its own `max_body_size` stays as a second layer).
-    The body limit runs before routing, so it protects routes that never read a body (see app/body_limit.py).
+    Order, outermost first: security headers -> observability (request id, timing, HTTP metrics) -> body limit -> FastAPI (its own
+    `max_body_size` stays as a second layer). The body limit runs before routing, so it protects routes that never read a body
+    (see app/body_limit.py), and a 413 still carries the security headers and a request id.
     """
 
+    def __init__(self, *args, metrics_registry: Metrics | None = None, **kwargs) -> None:
+        self._metrics_registry = metrics_registry or default_metrics
+        super().__init__(*args, **kwargs)
+
     def build_middleware_stack(self) -> ASGIApp:
-        return SecurityHeadersMiddleware(BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES))
+        return SecurityHeadersMiddleware(
+            ObservabilityMiddleware(BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES), self._metrics_registry)
+        )
 
 
 class RateLimiter:
@@ -107,7 +118,10 @@ class RateLimiter:
         while q and now - q[0] > self._window:
             q.popleft()
         if len(q) + cost > self._limit:
-            raise RateLimitedError()
+            # exact: the moment enough of the oldest hits have left the window for this request to fit
+            needed = len(q) + cost - self._limit
+            frees_at = q[min(needed, len(q)) - 1] + self._window if q else now + self._window
+            raise RateLimitedError(retry_after=max(1, math.ceil(frees_at - now)))
         q.extend([now] * cost)
         if len(self._hits) > 5000:  # bound memory: drop idle clients
             for k in [k for k, v in self._hits.items() if not v or now - v[-1] > self._window]:
@@ -119,18 +133,21 @@ def _configure_logging(settings: Settings) -> None:
     logger.setLevel(getattr(logging, settings.log_level.upper(), logging.INFO))
     if not logger.handlers:
         handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s [%(request_id)s]: %(message)s"))
         logger.addHandler(handler)
     secrets = (settings.gemini_api_key.get_secret_value(),) if settings.gemini_api_key else ()
     for h in logger.handlers:
+        if not any(isinstance(f, RequestIdFilter) for f in h.filters):
+            h.addFilter(RequestIdFilter())  # first: gives every record its request id
         if not any(isinstance(f, SecretScrubFilter) for f in h.filters):
             h.addFilter(SecretScrubFilter(*secrets))
 
 
-def create_app(settings: Settings | None = None, gateway: ModelGateway | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, gateway: ModelGateway | None = None, registry: Metrics | None = None) -> FastAPI:
     settings = settings or get_settings()
     _configure_logging(settings)
-    service = AdvisorService(gateway or GeminiGateway(settings), settings)
+    registry = registry or default_metrics
+    service = AdvisorService(gateway or GeminiGateway(settings, metrics=registry), settings, metrics=registry)
     limiter = RateLimiter(settings.rate_limit_per_minute)
     # Interactive docs are disabled: Swagger UI loads scripts from a CDN, which the strict CSP (and a small attack surface) forbids.
     # The universal limit is BodyLimitMiddleware (SecureFastAPI): it bounds the stream before any route runs. FastAPI's own
@@ -142,6 +159,7 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
         redoc_url=None,
         openapi_url=None,
         max_body_size=MAX_BODY_BYTES,
+        metrics_registry=registry,
     )
 
     def limited(cost: int):
@@ -155,15 +173,20 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
             CORSMiddleware, allow_origins=settings.cors_origin_list, allow_methods=["GET", "POST"], allow_headers=["Content-Type"]
         )
 
+    def error_body(code: str, message: str, **extra) -> dict:
+        # `request_id` lets a user quote the failing request and an operator find its log lines; it carries no request content.
+        return {"error": {"code": code, "message": message, "request_id": request_id_var.get(), **extra}}
+
     @app.exception_handler(AdvisorError)
     async def advisor_error(_: Request, exc: AdvisorError):
-        return JSONResponse({"error": {"code": exc.code, "message": exc.user_message}}, status_code=exc.status_code)
+        headers = {"Retry-After": str(exc.retry_after)} if getattr(exc, "retry_after", None) else None
+        return JSONResponse(error_body(exc.code, exc.user_message), status_code=exc.status_code, headers=headers)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):
         messages = {404: "Not found.", 405: "Method not allowed.", 413: "The request is too large."}
         return JSONResponse(
-            {"error": {"code": f"http_{exc.status_code}", "message": messages.get(exc.status_code, "The request could not be handled.")}},
+            error_body(f"http_{exc.status_code}", messages.get(exc.status_code, "The request could not be handled.")),
             status_code=exc.status_code,
             headers=getattr(exc, "headers", None),
         )
@@ -172,19 +195,24 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
     async def validation_error(_: Request, exc: RequestValidationError):
         # Report where and why, never echo the submitted values back.
         problems = [{"field": ".".join(str(p) for p in e["loc"] if p != "body"), "message": e["msg"]} for e in exc.errors()]
-        return JSONResponse(
-            {"error": {"code": "invalid_input", "message": "The request was not valid.", "problems": problems}}, status_code=422
-        )
+        return JSONResponse(error_body("invalid_input", "The request was not valid.", problems=problems), status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected(_: Request, exc: Exception):
-        log.error("unexpected error: %s", scrub_secrets(f"{type(exc).__name__}: {exc}"))
-        return JSONResponse({"error": {"code": "internal_error", "message": AdvisorError.user_message}}, status_code=500)
+        # Class name only: the message of an unexpected exception can contain request content, which must not reach the logs.
+        # Set LOG_LEVEL=DEBUG to also log the (scrubbed) traceback while debugging.
+        log.error("unexpected error: %s", type(exc).__name__, exc_info=log.isEnabledFor(logging.DEBUG))
+        return JSONResponse(error_body("internal_error", AdvisorError.user_message), status_code=500)
 
     # ---------------------------------------------------------------- read-only
     @app.get("/api/health")
     async def health():
         return {"status": "ok", "version": VERSION, "model": settings.gemini_model, "gemini_configured": settings.gemini_configured}
+
+    @app.get("/api/metrics")
+    async def metrics_view():
+        """Aggregate counters and durations for this process. Contains no prompts, patient data, keys or headers (see app/metrics.py)."""
+        return registry.snapshot()
 
     @app.get("/api/scenarios")
     async def scenarios():

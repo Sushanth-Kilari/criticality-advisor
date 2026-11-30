@@ -15,10 +15,12 @@ import logging
 import re
 import unicodedata
 
+from app import policy as policy_module
 from app.errors import InvalidInputError
 from app.schemas import (
     AutomationLevel,
     ClinicalTier,
+    Domain,
     DomainAssessmentLLM,
     PolicyDecision,
 )
@@ -194,5 +196,28 @@ def enforce_policy(assessment: DomainAssessmentLLM, policy: PolicyDecision) -> t
     elif ceiling.rank <= AutomationLevel.HUMAN_APPROVAL.rank and feas == "feasible":
         update["feasibility"] = "feasible_with_human_oversight"
         notes.append("Feasibility corrected: this task needs human oversight.")
+
+    if policy.domain == Domain.MEDICAL:
+        # The model also writes "human oversight" rows. Found by test: a model could write "autonomous diagnosis: no oversight needed" and
+        # it was shown as written. A row about diagnosing, prescribing, treatment or triage can never claim less than human approval, and
+        # for a task the policy classifies as autonomous clinical decision-making it can only say "prohibited". Rows that already ask
+        # for approval are left alone, because wording such as "a clinician reviews the diagnosis" is legitimate.
+        autonomous = policy.clinical_tier == ClinicalTier.AUTONOMOUS_CLINICAL
+        target = "prohibited" if autonomous else "human_approval"
+        rows = []
+        changed = 0
+        for row in assessment.human_oversight:
+            weak = row.requirement in ("none", "notify") or (autonomous and row.requirement != "prohibited")
+            if weak and any(stem in row.action.lower() for stem in policy_module.MEDICAL_PROHIBITED_STEMS):
+                row = row.model_copy(update={"requirement": target})
+                changed += 1
+            rows.append(row)
+        if changed:
+            update["human_oversight"] = rows
+            overridden = True
+            notes.append(
+                f"{changed} oversight row(s) about diagnosing, prescribing, treatment or triage were corrected to '{target.replace('_', ' ')}': "
+                "the model may not describe those as needing less oversight than the policy allows."
+            )
 
     return assessment.model_copy(update=update), final, overridden, notes

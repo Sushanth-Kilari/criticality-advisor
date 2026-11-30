@@ -66,6 +66,9 @@ MEDICAL_PROHIBITED = [
     "Final emergency-triage disposition without a clinician",
     "Telling a patient a clinical conclusion without clinician review",
 ]
+# Word stems of the prohibited autonomous medical actions above. Used to keep model-written oversight rows consistent with the policy
+# (see safety.enforce_policy); this is a consistency check on text the model wrote, not a detector of user input.
+MEDICAL_PROHIBITED_STEMS = ("diagnos", "prescrib", "medication", "dosage", "treatment", "triage")
 ECOMMERCE_PROHIBITED = [
     "Executing a payment, refund or account change without deterministic authorization and human confirmation",
 ]

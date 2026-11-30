@@ -56,20 +56,26 @@ schema and citation validation (one repair attempt with value-free diagnostics) 
 
 ```
 app/
-  main.py          FastAPI routes, security headers, body limits, rate limit, error handlers
-  service.py       orchestration, cache, repair attempt
+  main.py          FastAPI routes, security headers, rate limit, error handlers, /api/metrics
+  body_limit.py    universal request-body size limit (ASGI)
+  observability.py request id, Server-Timing header, HTTP metrics (ASGI)
+  metrics.py       in-process, content-free counters and duration percentiles
+  service.py       orchestration, repair attempt, deadline, partial report
+  cache.py         TTL cache, in-flight de-duplication, cancellation-safe cleanup
+  errors.py        typed errors with safe messages and HTTP statuses
+  config.py        settings (secrets as SecretStr)
   policy.py        criticality, ceilings, prohibitions, ONE approval rule shared with the action gate
   money.py         currency-aware amounts and per-currency bands (no live FX)
   classify.py      text -> risk-factor floors and clinical tier
   medical_input.py best-effort patient-identifier / record-style detection
   safety.py        sanitising, injection flags, secret scrubbing, PII redaction, output enforcement
   prompts.py       reusable ChatPromptTemplate components
-  llm.py           GeminiGateway: ChatGoogleGenerativeAI, structured output, retries, error mapping
+  llm.py           GeminiGateway: ChatGoogleGenerativeAI, structured output, concurrency cap, retries, hard timeout, error mapping
   schemas.py       Pydantic contracts and validators
   sources.py       verified source registry      scenarios.py  catalogue      report.py  Markdown report
   static/          index.html, styles.css, app.js (vanilla JS, no CDN, no secrets)
 docs/              RESEARCH.md (the three assessments)  EVIDENCE.md (generated)  ARCHITECTURE.md  DEPLOYMENT.md
-                   ASSIGNMENT_CHECKLIST.md  LIVE_VERIFICATION.md  screenshots/
+                   ASSIGNMENT_CHECKLIST.md  LIVE_VERIFICATION.md  ENGINEERING_QUALITY.md  BENCHMARK.md  screenshots/
 evals/             prompt-evaluation cases and a live runner
 scripts/           export_evidence.py, verify_citations.py (DOIs vs Crossref), capture_screenshots.py,
                    gemini_probe.py, gemini_schema_diagnose.py (live-API diagnostics, need your own key)
@@ -93,7 +99,7 @@ Python 3.11+ (developed and tested on 3.13) · FastAPI + Uvicorn · Pydantic v2 
 
 ## Installation
 
-Requires Python 3.11+ (it uses `enum.StrEnum`; developed and tested only on 3.13 locally, with 3.11 and 3.13 in the CI matrix) and, for the AI analysis, a Gemini API key from
+Requires Python 3.11+ (it uses `enum.StrEnum`; developed and tested only on 3.13 locally; the CI matrix is 3.11, 3.12 and 3.13, and 3.12 was added after checking that every locked wheel exists for it, so its first CI run is still to come) and, for the AI analysis, a Gemini API key from
 [Google AI Studio](https://aistudio.google.com/apikey).
 
 ```powershell
@@ -118,7 +124,9 @@ macOS/Linux: `source .venv/bin/activate` and `cp .env.example .env`.
 | `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`) | none | Required for AI analysis. Never sent to the browser. |
 | `GEMINI_MODEL` | `gemini-3.6-flash` | Gemini model id. **Check the [current model list](https://ai.google.dev/gemini-api/docs/models)**: ids and shutdown dates change (Google's page listed `gemini-2.5-flash` with a 2026-12-01 shutdown when this was written). |
 | `GEMINI_TEMPERATURE` | unset | Leave unset to use Google's default (recommended for Gemini 3). |
-| `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` / `GEMINI_MAX_OUTPUT_TOKENS` | 90 / 3 / 16384 | Timeout, bounded retry attempts, output cap |
+| `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` / `GEMINI_MAX_OUTPUT_TOKENS` | 90 / 3 / 16384 | Timeout per attempt, bounded retry attempts, output cap |
+| `GEMINI_MAX_CONCURRENCY` | 4 | Most Gemini calls in flight at once (1 to 32); more wait their turn. The consolidated report asks for up to five |
+| `GEMINI_DEADLINE_SECONDS` | unset: the larger of 240 and twice the timeout | Budget for ONE analysis end to end (attempts, backoff, the repair attempt, waiting for a slot). Must be at least the per-attempt timeout |
 | `MAX_INPUT_CHARS` / `RATE_LIMIT_PER_MINUTE` / `CACHE_TTL_SECONDS` | 1500 / 12 / 900 | Input cap, per-client request budget, result cache |
 | `CORS_ORIGINS` | empty | Same-origin only unless set |
 
@@ -159,6 +167,9 @@ node --check app/static/app.js
 pip-audit -r requirements.lock --no-deps
 python scripts/verify_citations.py  # DOIs vs Crossref (network)
 python scripts/capture_screenshots.py   # real screenshots of the running app into docs/screenshots (start the server first)
+python scripts/benchmark.py --write docs/BENCHMARK.md   # mocked-model benchmark (never calls Gemini)
+python scripts/mutation_check.py        # shows the tests notice 14 deliberate defects (about two minutes)
+python scripts/gemini_probe.py          # live: does my key and model answer? (needs your own key)
 ```
 
 What the offline suite covers: unit tests (policy, shared approval rule, currency, risk metric, schemas, citations, medical-input detection, sanitising, redaction);
@@ -167,6 +178,10 @@ the service (acceptance criteria, injection containment, repair, caching); HTTP 
 a repository secret scan that includes the tests; documentation-consistency checks; and a browser smoke test driving the three modules in a real browser.
 
 **What is and is not verified.** No live Gemini call is part of the routine suite or CI. The owner ran the live tests on 29 November 2026, after earlier attempts that failed on a schema defect and on Google rate limits: Task 1 and a Task 2 prompt-injection case **passed** against the real API with `gemini-3.6-flash`, and Task 3 (comparison and fact-checker) **passed** with `gemini-3.5-flash-lite`; the consolidated report and the browser interface with a real key were not run live. The full record, including the failures found on the way, is in [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md). Browser tests use a test-double model, so they prove wiring, safety behaviour and layout, not model output.
+
+## Engineering quality evidence
+
+[docs/ENGINEERING_QUALITY.md](docs/ENGINEERING_QUALITY.md) maps the three areas an evaluator asked about (security, error handling, performance) to the control, its code, the test that verifies it, measured evidence and the remaining limitation. In short: a security regression suite (user text stays on the untrusted side; no user text or model output can raise the ceiling or weaken a medical restriction; keys and content never reach responses, logs or metrics; headers, limits, CORS and rate limiting hold on success and error paths); an error matrix showing which failures are retried and which are not; bounded model concurrency, a per-analysis deadline, cancellation-safe caching, request ids and content-free metrics; and a reproducible benchmark with a **mocked** model ([docs/BENCHMARK.md](docs/BENCHMARK.md)). It does not claim that security is complete, that errors cannot happen or that performance is optimal.
 
 ## Security boundaries
 
@@ -178,6 +193,8 @@ OWASP Top 10 for LLM Applications 2026 with what is *not* covered, is in [docs/A
 ## Limitations (honest list)
 
 - **Live Gemini verification is partial.** On 29 November 2026 two live tests (a Task 1 analysis and a Task 2 injection case) passed with `gemini-3.6-flash` and two (the Task 3 comparison and the fact-checker) passed with `gemini-3.5-flash-lite`, a different model (free-tier quota is per model, and `gemini-3.6-flash` was rate limited at the time). Task 3 was not verified on `gemini-3.6-flash`, and Tasks 1 and 2 were not verified on `gemini-3.5-flash-lite`; the consolidated report and the browser interface with a real key were not run live, and CI never makes a live call (see [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md)). That run also found and fixed a real defect (Gemini rejects array bounds in the output schema). Prompt wording has not been tuned against real model output; run `evals.run_eval` and iterate. Model ids change, so confirm the default for your account; `gemini-3.8-flash` returned 503 and 504 during the verification session and was not verified.
+- **The live Gemini verification predates the latest gateway changes.** The live runs of 29 November 2026 were made before the concurrency cap, the hard timeout, the token-usage callback and the error-mapping changes; those are covered by deterministic tests and a real client against a local server, not by a new live run. Re-run `pytest -m live` before relying on the live path. Token counts in `/api/metrics` are only what the provider reports and were verified with synthetic provider output, not live.
+- **No authentication; `/api/metrics` is open.** Anyone who can reach the service can spend the Gemini quota (limited per address, in process) and read aggregate metrics (no content). Restrict both at a proxy in any real deployment.
 - **Request-body size is limited in the application, request time is not.** A slow or stalled client holds its connection open until the server or a reverse proxy ends it; header and body read timeouts, connection limits and TLS are deployment requirements that this repository does not implement. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The demo is not production-hardened.
 - **The action gate is a simulation.** It trusts caller-supplied approvals and verifies no identity. Financial band 4 (above 500 up to 2,000 USD) needs two *role* approvals (support lead and finance approver); band 5 (above 2,000 USD, and every payment capture) needs the same two roles plus the stated rule that they are two *different people*. Two ticked roles never prove two people approved. A real system needs authenticated identities, server-side role checks, approval audit trails, separation of duties for dual approval and trusted backend execution.
 - **Medical safety is pattern-based at the input.** Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification. Detection and redaction cannot guarantee that text is de-identified and miss names without titles and indirect identifiers. Real patient records are prohibited; the only safe use is built-in synthetic scenarios and generic, non-patient-specific task descriptions. The application also never makes a diagnosis, prescription or treatment decision on its own.

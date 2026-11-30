@@ -1,0 +1,111 @@
+"""docs/ENGINEERING_QUALITY.md must not drift from the code: every file, symbol, test and setting it names must exist, its error matrix must match the tests, and it
+must keep stating what is NOT claimed. A matrix that names a test which no longer exists would be marketing, not evidence."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from app.config import Settings
+
+ROOT = Path(__file__).resolve().parent.parent
+DOC = (ROOT / "docs" / "ENGINEERING_QUALITY.md").read_text(encoding="utf-8")
+TICKS = set(re.findall(r"`([^`\n]+)`", DOC))
+
+
+def _all_test_names() -> set[str]:
+    names: set[str] = set()
+    for path in (ROOT / "tests").glob("test_*.py"):
+        names |= set(re.findall(r"^(?:async )?def (test_\w+)", path.read_text(encoding="utf-8"), re.M))
+    return names
+
+
+def test_every_file_the_page_names_exists():
+    paths = [t for t in TICKS if re.fullmatch(r"(?:app|tests|scripts|docs)/[\w./-]+\.(?:py|md|js)", t)]
+    assert len(paths) >= 25
+    for path in paths:
+        assert (ROOT / path).exists(), path
+
+
+def test_every_symbol_the_page_names_exists_in_the_named_file():
+    checked = 0
+    for token in TICKS:
+        match = re.fullmatch(r"(app/[\w/]+\.py)::(\w+)(?:\.(\w+))?", token)
+        if not match:
+            continue
+        source = (ROOT / match.group(1)).read_text(encoding="utf-8")
+        for name in filter(None, match.groups()[1:]):
+            assert re.search(rf"\b{name}\b", source), f"{token}: {name} not found"
+        checked += 1
+    assert checked >= 15
+
+
+def test_every_test_the_page_names_exists():
+    known = _all_test_names()
+    named = [t for t in TICKS if t.startswith("test_")]
+    assert len(named) >= 40
+    for token in named:
+        prefix = token.rstrip(".").rstrip("_") if token.endswith("...") else token.removesuffix("...")
+        assert any(name == prefix or name.startswith(prefix) for name in known), f"no test named or starting with {token}"
+
+
+def test_the_settings_the_page_names_exist():
+    fields = {name.upper() for name in Settings.model_fields}
+    for env in ("GEMINI_MAX_CONCURRENCY", "GEMINI_DEADLINE_SECONDS"):
+        assert env in DOC and env in fields
+
+
+def test_the_error_matrix_in_the_page_matches_the_codes_the_application_defines():
+    from app import errors
+
+    codes = {c.code for c in vars(errors).values() if isinstance(c, type) and issubclass(c, errors.AdvisorError)}
+    for code in re.findall(r"`([a-z_]+)`", DOC.split("## 2. Error handling and resilience")[1].split("| Control |")[0]):
+        if code in {
+            "internal_error",
+            "gemini_unavailable",
+            "gemini_timeout",
+            "rate_limited",
+            "upstream_rejected_request",
+            "gemini_auth_failed",
+            "gemini_model_unavailable",
+            "invalid_model_output",
+        }:
+            assert code in codes, code
+
+
+def test_the_page_states_what_is_not_claimed_and_makes_no_marketing_claims():
+    text = " ".join(DOC.split()).lower()
+    for needle in (
+        "does not claim that security is complete",
+        "not claimed",
+        "mocked model",
+        "not yet against live gemini",
+        "been exercised against live gemini",
+        "no authentication",
+        "in-process",
+        "best-effort",
+        "not measured",
+    ):
+        assert needle in text, needle
+    for banned in (
+        "production-ready",
+        "fully secure",
+        "100% secure",
+        "blazing",
+        "state-of-the-art",
+        "industry-leading",
+        "optimal performance",
+    ):
+        assert banned not in text, banned
+
+
+def test_the_benchmark_numbers_quoted_in_the_page_come_from_the_committed_benchmark():
+    """Every figure the page quotes must appear in docs/BENCHMARK.md (whole numbers may be rounded from the table's one decimal)."""
+    bench = (ROOT / "docs" / "BENCHMARK.md").read_text(encoding="utf-8")
+    table_numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", bench)]
+    for quoted in ("14.9", "67.0", "45.5", "104.9", "3764", "1213", "522", "68.3", "0.60", "4.4", "5.3"):
+        assert quoted in DOC, quoted
+        if "." in quoted:
+            assert any(abs(n - float(quoted)) < 0.006 for n in table_numbers), quoted
+        else:
+            assert any(abs(n - float(quoted)) <= 0.5 for n in table_numbers), quoted

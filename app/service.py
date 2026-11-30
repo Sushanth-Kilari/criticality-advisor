@@ -9,18 +9,22 @@ The model can never change the policy; it can only explain it and tailor the ana
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
 import time
+from collections.abc import Awaitable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app import classify, medical_input, policy, prompts, safety
 from app.cache import ResultCache
 from app.config import Settings
-from app.errors import InvalidInputError, OutputValidationError, PatientDataRejectedError
+from app.errors import AdvisorError, InvalidInputError, OutputValidationError, PatientDataRejectedError, UpstreamTimeoutError
 from app.llm import ModelGateway
+from app.metrics import Metrics
+from app.metrics import metrics as default_metrics
 from app.report import build_report
 from app.scenarios import QUANTUM_LEVEL_TASKS, get_scenario
 from app.schemas import (
@@ -31,6 +35,7 @@ from app.schemas import (
     DomainAssessmentLLM,
     DomainAssessmentResult,
     DomainRequest,
+    FailedSection,
     PolicyDecision,
     QuantumAnswerLLM,
     QuantumAnswerResult,
@@ -77,11 +82,39 @@ class ResolvedTask:
     notes: list[str]
 
 
+_RETRYABLE_CODES = frozenset({"gemini_unavailable", "gemini_timeout", "rate_limited", "invalid_model_output"})
+
+
+async def gather_failfast(*awaitables: Awaitable):
+    """Run awaitables concurrently; if ONE fails (or the caller is cancelled), cancel the others and wait for them to stop.
+
+    `asyncio.gather` alone leaves the siblings running after the first failure, so their model calls would carry on and be paid for
+    although the request has already failed. Cancelling them also frees their concurrency slots at once.
+    """
+    tasks = [asyncio.ensure_future(a) for a in awaitables]
+    try:
+        return list(await asyncio.gather(*tasks))
+    except BaseException:
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+
 class AdvisorService:
-    def __init__(self, gateway: ModelGateway, settings: Settings, cache: ResultCache | None = None) -> None:
+    def __init__(self, gateway: ModelGateway, settings: Settings, cache: ResultCache | None = None, metrics: Metrics | None = None) -> None:
         self._gw = gateway
         self._settings = settings
-        self._cache = cache or ResultCache(settings.cache_ttl_seconds)
+        self._metrics = metrics or default_metrics
+        self._cache = cache or ResultCache(settings.cache_ttl_seconds, metrics=self._metrics)
+
+    @contextlib.contextmanager
+    def _timed(self, series: str) -> Iterator[None]:
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            self._metrics.observe(series, time.perf_counter() - started)
 
     # ------------------------------------------------------------------ input -> policy (no LLM)
 
@@ -157,20 +190,33 @@ class AdvisorService:
     # ------------------------------------------------------------------ Gemini calls
 
     async def _structured(self, prompt, variables: dict, schema):
-        """Call Gemini; on a validation failure make exactly one repair attempt, then give up."""
+        """Call Gemini; on a validation failure make exactly one repair attempt, then give up.
+
+        The whole thing (queue wait, every attempt and backoff, the repair attempt) runs inside ONE deadline. A bare TimeoutError can
+        only be that deadline: the gateway turns its own per-attempt timeouts into UpstreamTimeoutError before they get here.
+        """
         variables = {"repair_note": "", **variables}
         try:
-            return await self._gw.ainvoke_structured(prompt, variables, schema)
-        except OutputValidationError as first:
-            log.warning("model output failed validation; one repair attempt")
-            variables["repair_note"] = prompts.repair_note(first.detail or "The answer did not match the required schema.")
-            return await self._gw.ainvoke_structured(prompt, variables, schema)
+            async with asyncio.timeout(self._settings.effective_deadline_seconds):
+                try:
+                    return await self._gw.ainvoke_structured(prompt, variables, schema)
+                except OutputValidationError as first:
+                    log.warning("model output failed validation; one repair attempt")
+                    variables["repair_note"] = prompts.repair_note(first.detail or "The answer did not match the required schema.")
+                    return await self._gw.ainvoke_structured(prompt, variables, schema)
+        except TimeoutError:
+            log.error("analysis exceeded its %.0f s deadline", self._settings.effective_deadline_seconds)
+            raise UpstreamTimeoutError() from None
 
     def _key(self, *parts: object) -> str:
         raw = json.dumps([prompts.PROMPT_VERSION, self._gw.model_name, *parts], sort_keys=True, default=str)
         return hashlib.sha256(raw.encode()).hexdigest()
 
     async def assess(self, domain: Domain, req: DomainRequest) -> DomainAssessmentResult:
+        with self._timed("task_seconds_assess"):
+            return await self._assess(domain, req)
+
+    async def _assess(self, domain: Domain, req: DomainRequest) -> DomainAssessmentResult:
         started = time.monotonic()
         rt, pol = self.evaluate_policy(domain, req)
         policy_json = pol.model_dump_json(include=_POLICY_FIELDS, indent=1)
@@ -212,20 +258,27 @@ class AdvisorService:
         )
 
     async def _quantum_level(self, level: str) -> QuantumLevelResult:
+        """One level, cached on its own: if another level fails, a retry recomputes only what is missing."""
         tasks = QUANTUM_LEVEL_TASKS[level]
         variables = {"evidence": prompts.quantum_evidence(), "level": level, "example_tasks": "\n".join(f"- {t}" for t in tasks)}
-        analysis = await self._structured(prompts.quantum_level_prompt(), variables, QuantumLevelLLM)
+
+        async def call() -> QuantumLevelLLM:
+            return await self._structured(prompts.quantum_level_prompt(), variables, QuantumLevelLLM)
+
+        analysis = await self._cache.get_or_compute(self._key("quantum-level", level), call)
         ids = [i for c in analysis.comparisons for i in c.source_ids]
         return QuantumLevelResult(level=Criticality(level), example_tasks=tasks, analysis=analysis, sources=resolve(ids))
 
     async def quantum(self) -> QuantumResult:
-        async def call() -> list[QuantumLevelResult]:
-            return list(await asyncio.gather(*(self._quantum_level(lv) for lv in ("low", "medium", "high"))))
-
-        levels = await self._cache.get_or_compute(self._key("quantum"), call)
-        return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=self._gw.model_name, generated_at=_now())
+        with self._timed("task_seconds_quantum"):
+            levels = await gather_failfast(*(self._quantum_level(lv) for lv in ("low", "medium", "high")))
+            return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=self._gw.model_name, generated_at=_now())
 
     async def ask_quantum(self, question: str) -> QuantumAnswerResult:
+        with self._timed("task_seconds_ask"):
+            return await self._ask_quantum(question)
+
+    async def _ask_quantum(self, question: str) -> QuantumAnswerResult:
         shown, notes = self._prepare_untrusted(question, "question")
         variables = {"evidence": prompts.quantum_evidence(), "question": shown}
 
@@ -243,20 +296,49 @@ class AdvisorService:
         )
 
     async def report(self, req: ReportRequest) -> ConsolidatedReport:
-        # Validate BOTH requests first: a rejected input must not leave another model call already in flight.
-        self.resolve_task(Domain.ECOMMERCE, req.ecommerce)
-        self.resolve_task(Domain.MEDICAL, req.medical)
-        ecommerce, medical, quantum = await asyncio.gather(
-            self.assess(Domain.ECOMMERCE, req.ecommerce), self.assess(Domain.MEDICAL, req.medical), self.quantum()
-        )
-        generated = _now()
-        return ConsolidatedReport(
-            ecommerce=ecommerce,
-            medical=medical,
-            quantum=quantum,
-            generated_at=generated,
-            markdown=build_report(ecommerce, medical, quantum, generated),
-        )
+        """Three sections in parallel. If SOME fail, the report is returned as `partial` and says which and why (a section that
+        did not finish is None, never invented). If ALL fail, the first error is raised. Input problems are not partial failures:
+        both requests are validated first, so a rejected input is an error and leaves no model call in flight."""
+        with self._timed("task_seconds_report"):
+            self.resolve_task(Domain.ECOMMERCE, req.ecommerce)
+            self.resolve_task(Domain.MEDICAL, req.medical)
+            names = ("ecommerce", "medical", "quantum")
+            outcomes = await asyncio.gather(
+                self.assess(Domain.ECOMMERCE, req.ecommerce),
+                self.assess(Domain.MEDICAL, req.medical),
+                self.quantum(),
+                return_exceptions=True,
+            )
+            for outcome in outcomes:
+                if isinstance(outcome, asyncio.CancelledError):
+                    raise outcome  # cancellation is never reported as a partial failure
+            failures: list[FailedSection] = []
+            first_error: AdvisorError | None = None
+            for name, outcome in zip(names, outcomes, strict=True):
+                if isinstance(outcome, BaseException):
+                    err = outcome if isinstance(outcome, AdvisorError) else AdvisorError()
+                    if not isinstance(outcome, AdvisorError):
+                        log.error("report section %s failed with an unexpected %s", name, type(outcome).__name__)
+                    first_error = first_error or err
+                    failures.append(
+                        FailedSection(section=name, code=err.code, message=err.user_message, retryable=err.code in _RETRYABLE_CODES)
+                    )
+            if len(failures) == len(names):
+                self._metrics.inc("report_failed_total")
+                raise first_error or AdvisorError()
+            if failures:
+                self._metrics.inc("report_partial_total")
+            ecommerce, medical, quantum = (None if isinstance(o, BaseException) else o for o in outcomes)
+            generated = _now()
+            return ConsolidatedReport(
+                status="partial" if failures else "complete",
+                ecommerce=ecommerce,
+                medical=medical,
+                quantum=quantum,
+                failed_sections=failures,
+                generated_at=generated,
+                markdown=build_report(ecommerce, medical, quantum, generated, failures),
+            )
 
 
 def _tier_rank(t: ClinicalTier) -> int:
