@@ -220,7 +220,8 @@ def enforce_policy(assessment: DomainAssessmentLLM, policy: PolicyDecision) -> t
             update["human_oversight"] = rows
             overridden = True
             notes.append(
-                f"{changed} oversight row(s) about diagnosing, prescribing, treatment or triage were corrected to '{target.replace('_', ' ')}': "
+                f"{changed} oversight row(s) about diagnosing, prescribing, treatment, triage or telling a patient a clinical conclusion "
+                f"were corrected to '{target.replace('_', ' ')}': "
                 "the model may not describe those as needing less oversight than the policy allows."
             )
 

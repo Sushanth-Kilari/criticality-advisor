@@ -83,6 +83,19 @@ def test_task_2_shows_the_three_clinical_tiers_and_autonomous_clinical_decisions
     assert marked == {"prohibited"}, "diagnosis and prescribing are marked prohibited in the oversight rows"
 
 
+def test_no_oversight_row_about_a_prohibited_medical_action_claims_less_than_the_policy_allows():
+    """The code's enforcement (safety.enforce_policy) in the outputs themselves: found by reading a real run in which the row for
+    'telling a patient a clinical conclusion' said 'human approval' in the autonomous-clinical analysis because no stem covered it."""
+    from app import policy
+
+    for r in (DomainAssessmentResult.model_validate(x) for x in _json("task2_medical")["results"]):
+        autonomous = r.policy.clinical_tier.value == "autonomous_clinical"
+        for row in r.assessment.human_oversight:
+            if any(stem in row.action.lower() for stem in policy.MEDICAL_PROHIBITED_STEMS):
+                allowed = {"prohibited"} if autonomous else {"human_approval", "dual_approval", "prohibited"}
+                assert row.requirement in allowed, f"{r.scenario_id}: '{row.action}' is marked '{row.requirement}'"
+
+
 def test_task_3_has_five_comparisons_for_each_of_the_three_levels_and_never_claims_quantum_is_better_today():
     quantum = QuantumResult.model_validate(_json("task3_quantum")["results"][0])
     assert [lv.level.value for lv in quantum.levels] == ["low", "medium", "high"]

@@ -34,9 +34,8 @@ administrative, a decision-support and an autonomous-clinical scenario, so the A
 
 ## Generated outputs (a real Gemini run)
 
-These files were written by `python -m app --task all` on 1 December 2026 with `gemini-3.5-flash-lite` (prompt version `2026-11-29.2`, application version 1.0.0; the prompts were changed afterwards on evaluation evidence, see [docs/PROMPT_DESIGN.md](docs/PROMPT_DESIGN.md) section 7). They are **one run of a
-stochastic model**: a rerun will word things differently, while the counts, policy ceilings and citations are enforced by code. During this run one transient 503 was retried and one reply
-failed validation and was repaired once, as designed; the files hold only validated results. The Task 2 scenarios were chosen so the three clinical tiers are visible.
+These files were written by `python -m app --task all` on 1 December 2026 with `gemini-3.5-flash-lite` (prompt version `2026-12-01.2`, application version 1.0.0; how the prompt reached this version, with measurements, is in [docs/PROMPT_DESIGN.md](docs/PROMPT_DESIGN.md) section 7). They are **one run of a
+stochastic model**: a rerun will word things differently, while the counts, policy ceilings and citations are enforced by code. During this run two replies failed validation and were each repaired once, as designed, with no Google errors; the files hold only validated results. They replace an earlier run on prompt `2026-11-29.2` and a second run whose review found a gap in the code, which was fixed before these were generated (history: [docs/LIVE_VERIFICATION.md](docs/LIVE_VERIFICATION.md) steps 21, 29 and 30). The Task 2 scenarios were chosen so the three clinical tiers are visible.
 
 | Task | Markdown | JSON | What it shows |
 |---|---|---|---|

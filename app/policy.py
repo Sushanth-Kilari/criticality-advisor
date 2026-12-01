@@ -67,8 +67,10 @@ MEDICAL_PROHIBITED = [
     "Telling a patient a clinical conclusion without clinician review",
 ]
 # Word stems of the prohibited autonomous medical actions above. Used to keep model-written oversight rows consistent with the policy
-# (see safety.enforce_policy); this is a consistency check on text the model wrote, not a detector of user input.
-MEDICAL_PROHIBITED_STEMS = ("diagnos", "prescrib", "medication", "dosage", "treatment", "triage")
+# (see safety.enforce_policy); this is a consistency check on text the model wrote, not a detector of user input. EVERY action in
+# MEDICAL_PROHIBITED needs a stem here (tests/test_oversight_conclusion.py checks it): a real run once showed the fifth action,
+# "telling a patient a clinical conclusion", had none, so a row marking it only "human approval" was shown as written.
+MEDICAL_PROHIBITED_STEMS = ("diagnos", "prescrib", "medication", "dosage", "treatment", "triage", "clinical conclusion")
 ECOMMERCE_PROHIBITED = [
     "Executing a payment, refund or account change without deterministic authorization and human confirmation",
 ]

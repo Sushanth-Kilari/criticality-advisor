@@ -1,6 +1,6 @@
 # Task 3: Classical AI vs quantum computing at low, medium and high criticality
 
-Generated 2026-12-01T08:57:13+00:00 · model `gemini-3.5-flash-lite` · prompt version `2026-11-29.2` · synthetic data only · AI-generated, human review required
+Generated 2026-12-01T16:32:23+00:00 · model `gemini-3.5-flash-lite` · prompt version `2026-12-01.2` · synthetic data only · AI-generated, human review required
 
 > **How to read this report.** *Evidence layer* items are computed by application code or cite the verified source registry. *Model analysis* is Gemini's structured, validated explanation. *Recommendation* is opinion. Nothing here is medical, legal or financial advice.
 
@@ -10,189 +10,189 @@ Generated 2026-12-01T08:57:13+00:00 · model `gemini-3.5-flash-lite` · prompt v
 
 Example tasks: Formatting and cleaning documents; Categorising non-sensitive content; Basic reminders and routine information retrieval
 
-**1. core capability for this task type** _(quantum maturity: theoretical; evidence: no credible evidence)_
-- Classical AI: Classical LLMs and conventional automation easily handle document formatting, content categorisation, and information retrieval with mature algorithms.
-- Quantum computing: Quantum algorithms do not offer any native advantage for routine text formatting or basic document retrieval tasks.
-- Feasibility today: Not feasible or necessary; classical tools are entirely sufficient for routine low-risk tasks.
-- Cost and infrastructure: Requires standard server hardware for classical AI; quantum hardware involves prohibitive cryogenic infrastructure.
-- Limitations: Quantum processors cannot natively process human language or execute standard business rules without massive classical overhead.
-- Practical applications: None for routine document cleaning or categorisation.
-- Future outlook _(possibility, not fact)_: Possibility: Quantum natural language processing remains speculative and is unlikely to replace classical NLP for basic text tasks.
+**1. Core capability for task type** _(quantum maturity: theoretical; evidence: classically matched or beaten)_
+- Classical AI: Classical AI and LLMs reliably parse, clean, format documents, and retrieve routine information using mature NLP architectures.
+- Quantum computing: Quantum computing does not natively execute NLP tokens or run LLMs; it performs linear algebra primitives and circuit simulations.
+- Feasibility today: Zero feasibility for document automation; classical pipelines handle text parsing entirely.
+- Cost and infrastructure: Classical requires standard CPUs/GPUs. Quantum requires specialized cryogenic dilution refrigerators.
+- Limitations: Quantum circuits lack text tokenization mechanisms, persistent memory, and semantics processing.
+- Practical applications: None for routine document formatting; strictly confined to physics simulations.
+- Future outlook _(possibility, not fact)_: It is a possibility that hybrid processors might assist with specific sub-routines, but text processing will remain classical.
 - Sources: `[rivas-qml-survey-2026]`
 
-**2. data loading and encoding overhead** _(quantum maturity: theoretical; evidence: theoretical only)_
-- Classical AI: Classical systems ingest raw strings and structured data directly with linear complexity and negligible overhead.
-- Quantum computing: Encoding classical text or categorical data into quantum states (QRAM or state preparation) often introduces severe computational bottlenecks that negate speedups.
-- Feasibility today: Impractical due to state-preparation bottlenecks for unstructured text and categorical variables.
-- Cost and infrastructure: High computational overhead for encoding circuits on noisy intermediate-scale quantum devices.
-- Limitations: Data loading bottlenecks frequently outweigh any theoretical circuit execution speedups.
-- Practical applications: None for standard administrative automation inputs.
-- Future outlook _(possibility, not fact)_: Possibility: Advanced fault-tolerant memory architectures might eventually ease encoding, though classical ingestion will likely remain faster.
+**2. Data loading and encoding overhead** _(quantum maturity: theoretical; evidence: theoretical only)_
+- Classical AI: Classical systems ingest raw strings and arrays directly without exponential embedding penalties.
+- Quantum computing: Loading classical data into quantum states (QRAM bottleneck) often negates theoretical algorithm speedups.
+- Feasibility today: Impractical for high-dimensional document data due to state preparation overhead.
+- Cost and infrastructure: Requires complex quantum-to-classical conversion hardware interfaces.
+- Limitations: State preparation bottlenecks restrict data-heavy tasks like document categorisation.
+- Practical applications: None for standard information retrieval or data cleaning tasks.
+- Future outlook _(possibility, not fact)_: It is a possibility that advanced loading protocols may emerge, though overhead will likely persist.
 - Sources: `[aaronson-2015]`
 
-**3. hardware maturity (NISQ, error correction)** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
-- Classical AI: Classical silicon hardware is highly reliable, highly scalable, and backed by decades of manufacturing refinement.
-- Quantum computing: Current noisy intermediate-scale quantum hardware suffers from gate noise and decoherence, limiting circuits to short depths.
-- Feasibility today: Feasible only for specialised physics simulations in controlled laboratory environments, not enterprise automation.
-- Cost and infrastructure: Extremely expensive multi-million-dollar dilution refrigerators and specialized control electronics.
-- Limitations: Qubit count and error rates restrict circuit depth; fault-tolerant logical qubits remain in early experimental phases.
-- Practical applications: Specialised physics research benchmarks.
-- Future outlook _(possibility, not fact)_: Possibility: Fault-tolerant architectures with thousands of error-corrected logical qubits may emerge over the coming decades.
+**3. Hardware maturity (NISQ and error correction)** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
+- Classical AI: Classical silicon hardware operates with negligible error rates at scale.
+- Quantum computing: Current hardware is noisy (NISQ), limited to small qubit counts, and requires error correction.
+- Feasibility today: Feasible only for small-scale physical benchmarks, not for business automation.
+- Cost and infrastructure: Extremely high capital expenditure and specialized laboratory maintenance.
+- Limitations: Gate noise and short coherence times destroy large computational sequences.
+- Practical applications: Scientific research, physics experiments, and calibration testing.
+- Future outlook _(possibility, not fact)_: It is a possibility that fault-tolerant architectures will scale over the coming decades.
 - Sources: `[preskill-2018]` `[google-qec-2024]`
 
-**4. evidence versus best classical baseline** _(quantum maturity: niche early access; evidence: classically matched or beaten)_
-- Classical AI: Classical heuristics, Gurobi, and tensor network simulations solve complex problems rapidly and are constantly improving.
-- Quantum computing: Recent quantum experiments claim advantages on specific physical benchmarks, but classical algorithms frequently match or simulate them efficiently.
-- Feasibility today: Practical comparisons show classical baselines frequently outperform or match quantum demonstrations.
-- Cost and infrastructure: Requires access to specialised quantum cloud services alongside high-performance classical supercomputers for benchmarking.
-- Limitations: Demonstrated quantum advantages often rely on engineered datasets or specific physics observables rather than general tasks.
-- Practical applications: Benchmark testing and algorithmic research.
-- Future outlook _(possibility, not fact)_: Possibility: Rigorous comparative studies may eventually identify narrow problem classes where provable quantum advantages persist against optimized classical solvers.
-- Sources: `[tang-2019]` `[begusic-chan-2024]` `[rivas-qml-survey-2026]`
+**4. Evidence versus best classical baseline** _(quantum maturity: theoretical; evidence: classically matched or beaten)_
+- Classical AI: Classical models and dequantized algorithms frequently match or outperform claimed quantum speedups.
+- Quantum computing: Demonstrated quantum advantages are mostly confined to contrived or specific physics problems.
+- Feasibility today: Classical algorithms easily outpace quantum attempts on text and routine data tasks.
+- Cost and infrastructure: Standard cloud infrastructure versus dedicated quantum cloud queues.
+- Limitations: Many quantum machine learning models suffer from barren plateaus or classical simulability.
+- Practical applications: Benchmarking and proving theoretical concepts.
+- Future outlook _(possibility, not fact)_: It is a possibility that certain niche mathematical problems will maintain a provable separation.
+- Sources: `[tang-2019]` `[huang-2021]` `[cerezo-2025]`
 
-**5. hybrid quantum-classical workflows** _(quantum maturity: niche early access; evidence: demonstrated in lab only)_
-- Classical AI: Purely classical microservices and workflows execute reliably with predictable latencies and automated scaling.
-- Quantum computing: Hybrid algorithms combine classical optimisation loops with quantum co-processors, but suffer from trainability hurdles like barren plateaus.
-- Feasibility today: Feasible only for academic research and proof-of-concept optimisations.
-- Cost and infrastructure: Complex hybrid cloud pipelines requiring tight synchronisation between classical schedulers and quantum QPUs.
-- Limitations: Barren plateaus and trainability issues severely constrain the scalability of variational hybrid models.
-- Practical applications: Experimental chemical simulation proofs-of-concept.
-- Future outlook _(possibility, not fact)_: Possibility: Hybrid algorithms might serve as specialised co-processors for complex scientific workloads if trainability hurdles are overcome.
-- Sources: `[cerezo-2025]` `[peruzzo-2014]`
+**5. Hybrid quantum-classical workflows** _(quantum maturity: niche early access; evidence: demonstrated in lab only)_
+- Classical AI: Standard MLOps workflows execute end-to-end automation pipelines locally or in the cloud.
+- Quantum computing: Hybrid algorithms combine classical optimizers with quantum hardware evaluations for small subtasks.
+- Feasibility today: Feasible only for experimental research pilots, not for standard document sorting.
+- Cost and infrastructure: Requires integrated classical HPC clusters alongside quantum backends.
+- Limitations: Communication overhead between classical and quantum nodes slows execution.
+- Practical applications: Small-scale proof-of-concept optimization trials.
+- Future outlook _(possibility, not fact)_: It is a possibility that hybrid orchestration will handle specialized enterprise optimization problems.
+- Sources: `[dupont-maxcut-2025]` `[peruzzo-2014]`
 
-**Useful today, classical:** Classical automation reliably formats documents, categorises text, and retrieves information with high speed and zero infrastructure overhead.
+**Useful today, classical:** Classical AI models provide fast, highly accurate, and cost-effective automation for document formatting, categorisation, and retrieval.
 
-**Useful today, quantum:** Quantum computing provides no utility for routine document and categorisation tasks today, remaining strictly a laboratory research tool.
+**Useful today, quantum:** Quantum computing offers no utility for routine administrative automation tasks, remaining strictly confined to scientific and physics experiments.
 
 Claims to avoid:
-- Quantum computers will soon replace classical LLMs for everyday office automation.
-- Quantum speedups apply automatically to all data processing and categorisation tasks.
-- Current NISQ processors offer commercial advantages for enterprise data workflows.
+- Quantum computers will soon accelerate everyday document processing and AI workflows.
+- Quantum algorithms replace classical LLMs for content categorisation and text retrieval.
 
 ### Medium-criticality tasks
 
 Example tasks: E-commerce support and product recommendation; Inventory, routing and scheduling optimisation; Order-status processing and transaction preparation
 
-**1. Core capability for task type** _(quantum maturity: niche early access; evidence: classically matched or beaten)_
-- Classical AI: Classical AI and operations research algorithms solve routing, scheduling, and recommendation tasks daily using mature heuristics and exact solvers.
-- Quantum computing: Quantum algorithms exist for optimisation and simulation, but none provide a proven end-to-end commercial advantage for standard business tasks.
-- Feasibility today: Feasible only as experimental hybrid runs or proof-of-concept tests for small problem instances.
-- Cost and infrastructure: Requires specialized cryogenic dilution refrigerators, microwave electronics, and cloud access to rare QPUs.
-- Limitations: Gate noise, limited qubit counts, and the absence of fault tolerance restrict problem size and accuracy.
-- Practical applications: Toy-model physics simulations and early-stage algorithmic benchmarking.
-- Future outlook _(possibility, not fact)_: Possibility that fault-tolerant devices could eventually speed up specific linear algebra or simulation subroutines.
-- Sources: `[preskill-2018]` `[rivas-qml-survey-2026]`
+**1. Core capability for task type** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
+- Classical AI: Classical AI handles routing, scheduling, and recommendations using advanced heuristics, graph algorithms, and machine learning models with high maturity and proven reliability.
+- Quantum computing: Quantum algorithms like QAOA explore combinatorial solution spaces, but recent reviews find they mostly achieve parity with classical baselines rather than proven advantage.
+- Feasibility today: Feasible only as small-scale hybrid demonstrations or simulated benchmarks on near-term hardware.
+- Cost and infrastructure: Requires specialized cryogenic dilution refrigerators and access to cloud-linked quantum hardware platforms.
+- Limitations: Gate noise, limited qubit counts, and the absence of fault tolerance severely restrict problem size.
+- Practical applications: Toy optimization models, exploratory scheduling prototypes, and small-scale routing benchmarks.
+- Future outlook _(possibility, not fact)_: Possibility: Fault-tolerant architectures might eventually accelerate specific combinatorial optimization tasks.
+- Sources: `[blekos-qaoa-2024]` `[rivas-qml-survey-2026]`
 
 **2. Data loading and encoding overhead** _(quantum maturity: theoretical; evidence: theoretical only)_
-- Classical AI: Classical models ingest large datasets natively via standard memory pipelines with minimal pre-processing overhead.
-- Quantum computing: Encoding classical data into quantum states can incur severe bottlenecks that erase theoretical algorithm speedups.
-- Feasibility today: Not feasible for large-scale enterprise databases due to state preparation complexity.
-- Cost and infrastructure: High computational overhead for classical pre-processing before circuit execution.
-- Limitations: The quantum state preparation problem remains a major theoretical and practical bottleneck.
-- Practical applications: None in commercial production; restricted to theoretical analysis.
-- Future outlook _(possibility, not fact)_: Possibility of efficient RAM-like quantum memory interfaces if hardware advances significantly.
+- Classical AI: Classical systems natively process large tables, vectors, and embeddings without complex state preparation bottlenecks.
+- Quantum computing: Loading classical data into quantum states can incur an exponential bottleneck that wipes out theoretical algorithmic speedups.
+- Feasibility today: Impractical for high-throughput business data pipelines due to state preparation and readout costs.
+- Cost and infrastructure: Requires costly quantum RAM or extensive circuit depth for data encoding operations.
+- Limitations: The I/O bottleneck remains a major theoretical hurdle for quantum machine learning and recommendation systems.
+- Practical applications: None currently deployed in commercial automation pipelines.
+- Future outlook _(possibility, not fact)_: Possibility: Efficient quantum memory architectures could someday alleviate input loading overhead.
 - Sources: `[aaronson-2015]` `[tang-2019]`
 
-**3. Hardware maturity and error correction** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
-- Classical AI: Classical hardware consists of highly reliable silicon processors with robust error-correcting memory architectures.
-- Quantum computing: Current quantum hardware operates in the Noisy Intermediate-Scale Quantum regime with physical qubits prone to decoherence.
-- Feasibility today: Feasible for small physical demonstrations and basic error-correction milestone experiments.
-- Cost and infrastructure: Extremely high capital expenditure, specialized facilities, and specialized maintenance teams required.
-- Limitations: High error rates per gate limit circuit depth and prevent scaling to large business problems.
-- Practical applications: Physical baseline benchmarking and surface-code memory demonstrations.
-- Future outlook _(possibility, not fact)_: Possibility of million-qubit fault-tolerant systems in future decades.
+**3. Hardware maturity (NISQ, error correction)** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
+- Classical AI: Classical silicon hardware provides highly reliable, mature, and massively scalable computing resources.
+- Quantum computing: Current noisy intermediate-scale quantum devices are constrained by gate errors, though recent experiments demonstrate logical qubit error suppression.
+- Feasibility today: Restricted to physics-simulation benchmarks and small laboratory experiments.
+- Cost and infrastructure: Extremely high capital expenditure, specialized facilities, and specialized cooling infrastructure.
+- Limitations: Physical error rates limit circuit depth and prevent large-scale fault-tolerant execution.
+- Practical applications: Basic physics experiments and demonstration of logical error suppression.
+- Future outlook _(possibility, not fact)_: Possibility: Scalable error-corrected quantum computers may emerge over the coming decades.
 - Sources: `[preskill-2018]` `[google-qec-2024]`
 
-**4. Optimisation and hybrid workflows** _(quantum maturity: niche early access; evidence: classically matched or beaten)_
-- Classical AI: Classical solvers like Gurobi and heuristic algorithms handle complex industrial routing and scheduling efficiently.
-- Quantum computing: Hybrid quantum-classical algorithms attempt to offload specific subroutines to QPUs, but often match or lag classical baselines.
-- Feasibility today: Feasible for small benchmark graphs and academic test problems.
-- Cost and infrastructure: Requires tight integration between classical high-performance computing clusters and quantum backends.
-- Limitations: Barren plateaus, trainability issues, and strong classical competitors limit practical utility.
-- Practical applications: Experimental MaxCut and combinatorial optimization benchmarking.
-- Future outlook _(possibility, not fact)_: Possibility that specialized hybrid heuristics could offer niche speedups for certain structured problems.
-- Sources: `[blekos-qaoa-2024]` `[dupont-maxcut-2025]`
-
-**5. Evidence versus classical baselines** _(quantum maturity: theoretical; evidence: classically matched or beaten)_
-- Classical AI: Classical algorithms are heavily optimized, continuously benchmarked, and deployed at global scale.
-- Quantum computing: Many claimed quantum advantages are matched or surpassed by improved classical algorithms or tensor network simulations.
-- Feasibility today: Feasible only when comparing against deliberately weakened classical baselines.
-- Cost and infrastructure: Requires ongoing auditing and classical simulation resources for verification.
-- Limitations: Lack of universally accepted real-world datasets where quantum models prove superior without artificial constraints.
-- Practical applications: Academic rigor testing, algorithm dequantization research, and verification studies.
-- Future outlook _(possibility, not fact)_: Possibility of finding isolated problems where quantum models demonstrate certified asymptotic separation.
+**4. Evidence versus best classical baseline** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
+- Classical AI: Classical heuristics like Gurobi, simulated annealing, and tensor network simulations solve complex problems efficiently and are regularly improved.
+- Quantum computing: Advanced classical simulation methods frequently match or outperform reported quantum experiments, neutralizing claimed advantages.
+- Feasibility today: Classical baselines remain superior across all standard automation and optimization benchmarks.
+- Cost and infrastructure: Standard high-performance computing clusters or cloud servers.
+- Limitations: Quantum demonstrations are often vulnerable to classical simulation attacks and dequantization.
+- Practical applications: Rigorous benchmarking and validation of hybrid quantum-classical algorithms.
+- Future outlook _(possibility, not fact)_: Possibility: Future hardware generations might establish separation from classical algorithms on specific tasks.
 - Sources: `[tang-2019]` `[begusic-chan-2024]`
 
-**Useful today, classical:** Classical AI and optimization tools handle enterprise tasks such as routing, scheduling, e-commerce support, and inventory management with high reliability and proven ROI.
+**5. Hybrid quantum-classical workflows** _(quantum maturity: niche early access; evidence: classically matched or beaten)_
+- Classical AI: Classical workflows integrate seamlessly with enterprise software, APIs, and real-time automation pipelines.
+- Quantum computing: Hybrid algorithms combine variational quantum circuits with classical optimizers, but face trainability issues like barren plateaus.
+- Feasibility today: Usable for academic research and experimental enterprise pilots via cloud quantum services.
+- Cost and infrastructure: Requires hybrid cloud architectures connecting classical HPC nodes with quantum processing units.
+- Limitations: Barren plateaus and trainability bottlenecks hinder scaling to industrially relevant problem sizes.
+- Practical applications: Early-stage R&D pilots in logistics, scheduling, and materials discovery.
+- Future outlook _(possibility, not fact)_: Possibility: Tighter hybrid integration could provide niche advantages in specialized enterprise optimization tasks.
+- Sources: `[cerezo-2025]` `[dupont-maxcut-2025]`
 
-**Useful today, quantum:** Quantum computers serve as experimental research platforms for physics simulations and algorithm testing, but offer no practical utility for standard commercial automation tasks today.
+**Useful today, classical:** Classical AI and traditional operations research tools handle routing, scheduling, inventory management, and recommendations reliably at scale.
+
+**Useful today, quantum:** Quantum computers are currently useful only for specialized physics simulations, proof-of-concept hybrid experiments, and cryptographic research.
 
 Claims to avoid:
-- Claiming quantum computers can instantly solve enterprise routing and logistics problems
-- Stating that quantum algorithms replace classical LLMs or traditional machine learning
-- Confusing theoretical speedups with demonstrated commercial advantages
+- Claiming quantum computers can instantly solve enterprise scheduling or routing problems today
+- Assuming quantum computing will replace classical large language models or business automation tools
+- Ignoring the exponential data-loading and state preparation bottlenecks in quantum algorithms
 
 ### High-criticality tasks
 
 Example tasks: Medical record summarisation and clinical documentation support; Medical image analysis and drug or molecule simulation research; Clinician-facing decision support (never autonomous diagnosis or prescribing)
 
-**1. Simulation and VQE (Variational Quantum Eigensolver)** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
-- Classical AI: Classical molecular dynamics, density functional theory, and deep learning surrogates solve many chemical simulation tasks efficiently on standard clusters.
-- Quantum computing: NISQ and early fault-tolerant processors compute expectation values and ground-state energies for small model molecules.
-- Feasibility today: Feasible only for small molecules and proof-of-principle physics models, far below the scale required for industrial drug discovery.
-- Cost and infrastructure: Requires cryogenic dilution refrigerators, microwave control electronics, and specialized quantum programming expertise.
-- Limitations: Barren plateaus, decoherence errors, and severe scaling overhead limit applicability to tiny molecular systems.
-- Practical applications: Academic benchmark studies of simple molecules (such as HeH+) and exploratory quantum chemistry frameworks.
-- Future outlook _(possibility, not fact)_: Possibility: fault-tolerant machines could eventually simulate complex molecular dynamics beyond classical reach.
+**1. Core capability for molecule and drug simulation** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
+- Classical AI: Classical molecular dynamics, DFT, and classical ML models handle large biological systems routinely with high accuracy.
+- Quantum computing: Quantum processors simulate small model systems and specific physics benchmarks via algorithms like VQE, but cannot scale to large biological molecules today.
+- Feasibility today: Feasible only for tiny proof-of-concept molecules due to strict coherence limits.
+- Cost and infrastructure: Requires specialized cryogenic dilution refrigerators, expensive high-precision calibration, and tight integration.
+- Limitations: NISQ noise, barren plateaus, and heavy error-mitigation overhead restrict useful circuit depth severely.
+- Practical applications: Toy molecular binding models, pedagogical demonstrations, and small-scale physics benchmarking.
+- Future outlook _(possibility, not fact)_: Possibility that fault-tolerant machines could aid complex drug discovery once error correction scales.
 - Sources: `[peruzzo-2014]` `[zhang-nmr-2025]`
 
-**2. Data Loading and Encoding Overhead** _(quantum maturity: theoretical; evidence: theoretical only)_
-- Classical AI: Classical models ingest large structured and unstructured datasets directly into GPU memory with straightforward pipelines.
-- Quantum computing: Encoding classical data into quantum states requires deep circuits, creating severe state-preparation bottlenecks.
-- Feasibility today: Impractical for high-dimensional clinical or medical datasets due to the exponential cost of amplitude encoding.
-- Cost and infrastructure: High computational overhead for classical pre-processing computers feeding quantum state preparation routines.
-- Limitations: Data loading bottlenecks frequently negate theoretical quantum algorithmic speedups when processing real-world data.
-- Practical applications: Toy problems and specialized synthetic benchmark tasks designed to test small state encoders.
-- Future outlook _(possibility, not fact)_: Possibility: advanced QRAM or efficient tensor loading protocols could alleviate encoding bottlenecks.
+**2. Data loading and encoding overhead** _(quantum maturity: theoretical; evidence: theoretical only)_
+- Classical AI: Classical algorithms ingest dense real-world data and vectors directly with high efficiency and low conversion cost.
+- Quantum computing: Quantum machine learning models face a severe bottleneck loading classical clinical or real-world data into quantum states.
+- Feasibility today: High input-encoding overhead generally negates theoretical speedups for practical datasets.
+- Cost and infrastructure: Demands complex quantum random access memory or extensive circuit preparations that consume quantum resources.
+- Limitations: Loading bottlenecks and input preparation costs undermine many headline exponential speedups.
+- Practical applications: None for real-world clinical documentation or medical record summarisation.
+- Future outlook _(possibility, not fact)_: Possibility of improved loading protocols if advanced quantum memory architectures become viable.
 - Sources: `[aaronson-2015]` `[tang-2019]`
 
-**3. Hardware Maturity (NISQ and Error Correction)** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
-- Classical AI: Mature, highly reliable classical semiconductor hardware scales efficiently across massive distributed cloud data centers.
-- Quantum computing: Noisy intermediate-scale quantum devices possess limited qubit counts and high gate error rates.
-- Feasibility today: Feasible only for isolated physics demonstrations and small logical memory experiments rather than production workloads.
-- Cost and infrastructure: Exceedingly expensive specialized lab facilities with strict environmental and electromagnetic shielding requirements.
-- Limitations: Physical noise limits circuit depth and execution fidelity, requiring massive overhead for error correction.
-- Practical applications: Basic surface-code logical memory trials and benchmarking of physical qubit error suppression.
-- Future outlook _(possibility, not fact)_: Possibility: fault-tolerant architectures with millions of physical qubits could enable stable long-running computations.
+**3. Hardware maturity and error correction** _(quantum maturity: lab experimental; evidence: demonstrated in lab only)_
+- Classical AI: Classical computing platforms are highly mature, stable, fault-tolerant, and globally scalable for heavy production.
+- Quantum computing: Current noisy intermediate-scale quantum devices preserve very few logical qubits and require constant error mitigation.
+- Feasibility today: Experimental hardware demonstrates surface-code logical memories, but full fault tolerance is not yet achieved.
+- Cost and infrastructure: Extremely high capital expenditure, specialized cryogenic hardware, and specialized engineering teams.
+- Limitations: Physical qubit noise limits execution to shallow circuits before decoherence ruins computations.
+- Practical applications: Physics research experiments and quantum hardware benchmarking.
+- Future outlook _(possibility, not fact)_: Possibility of reliable fault-tolerant quantum computers over the next decade.
 - Sources: `[preskill-2018]` `[google-qec-2024]`
 
-**4. Quantum Machine Learning and QNNs** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
-- Classical AI: Deep learning models achieve high accuracy on clinical decision support, medical imaging, and text summarization.
-- Quantum computing: Quantum neural networks and quantum feature models show theoretical capacity advantages but mostly match classical performance.
-- Feasibility today: Feasible only for small-scale simulations and low-dimensional engineered datasets.
-- Cost and infrastructure: Requires hybrid classical-quantum infrastructure where classical processors orchestrate quantum parameter updates.
-- Limitations: Contested speedup claims, trainability issues like barren plateaus, and lack of proven commercial advantage on real data.
-- Practical applications: Academic research into hybrid quantum-classical classifiers and exploratory feature mapping.
-- Future outlook _(possibility, not fact)_: Possibility: future fault-tolerant algorithms might offer tailored advantages for specific high-dimensional learning tasks.
+**4. Evidence versus best classical baseline** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
+- Classical AI: State-of-the-art classical algorithms, tensor networks, and heuristic solvers frequently match or beat quantum approaches.
+- Quantum computing: Recent QML surveys show parity or null findings rather than robust commercial advantage over classical baselines.
+- Feasibility today: Demonstrated quantum advantages are largely confined to artificial engineered datasets or specific physics tasks.
+- Cost and infrastructure: Running classical simulation baselines requires high-performance computing clusters.
+- Limitations: Many quantum neural network and optimization claims are challenged by stronger classical simulation methods.
+- Practical applications: Benchmarking and academic study of quantum versus classical generalization.
+- Future outlook _(possibility, not fact)_: Possibility that future algorithms will find specific problems where classical baselines fail entirely.
 - Sources: `[huang-2021]` `[rivas-qml-survey-2026]`
 
-**5. Optimisation (QAOA and Hybrid Solvers)** _(quantum maturity: lab experimental; evidence: classically matched or beaten)_
-- Classical AI: Classical solvers (e.g., Gurobi, heuristics) efficiently solve large-scale routing and combinatorial optimization tasks.
-- Quantum computing: QAOA and hybrid quantum-classical semidefinite programming algorithms provide near-term approximation heuristics.
-- Feasibility today: Feasible for small problem instances; larger scales rely on hardware simulations or projected performance.
-- Cost and infrastructure: Hybrid cloud compute architecture combining classical optimization servers with quantum QPUs.
-- Limitations: Current devices struggle with noise and scale, often performing comparably to or behind classical heuristics.
-- Practical applications: Research into graph optimization, MaxCut benchmarks, and scheduling proof-of-concepts.
-- Future outlook _(possibility, not fact)_: Possibility: optimized quantum hardware could eventually accelerate specific combinatorial search problems.
-- Sources: `[blekos-qaoa-2024]` `[dupont-maxcut-2025]`
+**5. Hybrid quantum-classical workflows** _(quantum maturity: niche early access; evidence: classically matched or beaten)_
+- Classical AI: Classical pipelines manage end-to-end clinical decision support, record summarisation, and data processing seamlessly.
+- Quantum computing: Hybrid algorithms combine variational quantum circuits with classical optimizers to mitigate short coherence times.
+- Feasibility today: Feasible for small optimization and parameter tuning studies, but trails classical heuristics like Gurobi.
+- Cost and infrastructure: Requires tight integration between classical supercomputers and quantum processor control units.
+- Limitations: Trainability bottlenecks, local minima, and slow convergence limit scaling to complex clinical tasks.
+- Practical applications: Early exploratory research in hybrid optimization and routing.
+- Future outlook _(possibility, not fact)_: Possibility that hybrid workflows will serve as stepping stones toward fault-tolerant applications.
+- Sources: `[dupont-maxcut-2025]` `[oecd-quantum-2025]`
 
-**Useful today, classical:** Classical AI models reliably power medical record summarisation, clinical decision support, and medical image analysis tasks.
+**Useful today, classical:** Classical AI and statistical models provide robust, scalable capabilities for medical record summarisation, clinical decision support, and molecular informatics.
 
-**Useful today, quantum:** Quantum computers execute small-scale physics experiments, error-correction memory milestones, and academic algorithmic proofs.
+**Useful today, quantum:** Quantum computing provides experimental testbeds for small physics simulations and algorithmic research, but offers no useful clinical automation today.
 
 Claims to avoid:
-- Quantum computers can instantly solve any complex drug discovery or medical simulation problem.
-- Today's quantum machines outperform classical LLMs and commercial automation software.
+- Claiming today's quantum computers can instantly revolutionise medical drug discovery or clinical diagnosis
+- Treating noisy intermediate-scale quantum devices as fault-tolerant production systems
+- Assuming quantum processors can naturally bypass classical data-loading bottlenecks for real-world medical data
 
 ### Realistic assessment
 
@@ -236,6 +236,9 @@ Low criticality: classical AI is the proven, practical choice. Medium criticalit
 - `rivas-qml-survey-2026`: Rivas, Resto, Rodriguez, Dajani and Alzahrani (2026-11-12). _Quantum Machine Learning: An Experimental Survey_. Quantum Reports 8(4), 123 (MDPI). DOI: 10.3390/quantum8040123. <https://doi.org/10.3390/quantum8040123>
   - Type: peer reviewed review. Finding: A bounded critical survey of 107 experimental QML studies first released from 2024 to 6 August 2026 (searched in arXiv, IEEE Xplore and the ACM Digital Library, reported following PRISMA 2020), using a Quantum AI Stack framework, seven weighted appraisal criteria and a five-level maturity model. It finds that the best-corroborated evidence (quantum feature learning, quantum neural networks, hybrid quantum AI, quantum optimisation) mostly establishes parity with classical methods rather than advantage, that no capability is deployable, that surviving benefits are narrow and study-specific, and that null or negative findings occur at every level of evidence quality.
   - Limitations: Read from the abstract only (the publisher page blocked automated access; the abstract came via OpenAlex). A bounded keyword-search survey of three databases dominated by recent studies of mixed quality; its maturity levels are described as provisional because inter-rater agreement was limited. Parity so far is not a proof that quantum advantage is impossible.
+- `oecd-quantum-2025`: OECD (2025). _A quantum technologies policy primer (OECD Digital Economy Papers No. 371)_. OECD Digital Economy Papers. <https://www.oecd.org/en/publications/a-quantum-technologies-policy-primer_fd1153c3-en.html>
+  - Type: institutional report. Finding: Describes quantum computing as the least mature of the three quantum technology areas, with fault-tolerant machines that broadly outperform classical computers still a future goal, and flags the long-term risk to current encryption.
+  - Limitations: Policy overview, not experimental evidence; read in excerpt only during research.
 
 ## Evidence limitations and assumptions
 

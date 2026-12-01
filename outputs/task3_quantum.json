@@ -2,9 +2,9 @@
   "meta": {
     "task": 3,
     "heading": "Classical AI vs quantum computing at low, medium and high criticality",
-    "generated_at": "2026-12-01T08:57:13+00:00",
+    "generated_at": "2026-12-01T16:32:23+00:00",
     "model": "gemini-3.5-flash-lite",
-    "prompt_version": "2026-11-29.2",
+    "prompt_version": "2026-12-01.2",
     "app_version": "1.0.0",
     "gateway": "GeminiGateway",
     "synthetic_data_only": true,
@@ -23,92 +23,340 @@
           "analysis": {
             "comparisons": [
               {
-                "dimension": "core capability for this task type",
-                "classical": "Classical LLMs and conventional automation easily handle document formatting, content categorisation, and information retrieval with mature algorithms.",
-                "quantum": "Quantum algorithms do not offer any native advantage for routine text formatting or basic document retrieval tasks.",
+                "dimension": "Core capability for task type",
+                "classical": "Classical AI and LLMs reliably parse, clean, format documents, and retrieve routine information using mature NLP architectures.",
+                "quantum": "Quantum computing does not natively execute NLP tokens or run LLMs; it performs linear algebra primitives and circuit simulations.",
                 "maturity": "theoretical",
-                "evidence_status": "no_credible_evidence",
-                "feasibility_today": "Not feasible or necessary; classical tools are entirely sufficient for routine low-risk tasks.",
-                "cost_infrastructure": "Requires standard server hardware for classical AI; quantum hardware involves prohibitive cryogenic infrastructure.",
-                "limitations": "Quantum processors cannot natively process human language or execute standard business rules without massive classical overhead.",
-                "practical_applications": "None for routine document cleaning or categorisation.",
-                "future_outlook": "Possibility: Quantum natural language processing remains speculative and is unlikely to replace classical NLP for basic text tasks.",
+                "evidence_status": "classically_matched_or_beaten",
+                "feasibility_today": "Zero feasibility for document automation; classical pipelines handle text parsing entirely.",
+                "cost_infrastructure": "Classical requires standard CPUs/GPUs. Quantum requires specialized cryogenic dilution refrigerators.",
+                "limitations": "Quantum circuits lack text tokenization mechanisms, persistent memory, and semantics processing.",
+                "practical_applications": "None for routine document formatting; strictly confined to physics simulations.",
+                "future_outlook": "It is a possibility that hybrid processors might assist with specific sub-routines, but text processing will remain classical.",
                 "source_ids": [
                   "rivas-qml-survey-2026"
                 ]
               },
               {
-                "dimension": "data loading and encoding overhead",
-                "classical": "Classical systems ingest raw strings and structured data directly with linear complexity and negligible overhead.",
-                "quantum": "Encoding classical text or categorical data into quantum states (QRAM or state preparation) often introduces severe computational bottlenecks that negate speedups.",
+                "dimension": "Data loading and encoding overhead",
+                "classical": "Classical systems ingest raw strings and arrays directly without exponential embedding penalties.",
+                "quantum": "Loading classical data into quantum states (QRAM bottleneck) often negates theoretical algorithm speedups.",
                 "maturity": "theoretical",
                 "evidence_status": "theoretical_only",
-                "feasibility_today": "Impractical due to state-preparation bottlenecks for unstructured text and categorical variables.",
-                "cost_infrastructure": "High computational overhead for encoding circuits on noisy intermediate-scale quantum devices.",
-                "limitations": "Data loading bottlenecks frequently outweigh any theoretical circuit execution speedups.",
-                "practical_applications": "None for standard administrative automation inputs.",
-                "future_outlook": "Possibility: Advanced fault-tolerant memory architectures might eventually ease encoding, though classical ingestion will likely remain faster.",
+                "feasibility_today": "Impractical for high-dimensional document data due to state preparation overhead.",
+                "cost_infrastructure": "Requires complex quantum-to-classical conversion hardware interfaces.",
+                "limitations": "State preparation bottlenecks restrict data-heavy tasks like document categorisation.",
+                "practical_applications": "None for standard information retrieval or data cleaning tasks.",
+                "future_outlook": "It is a possibility that advanced loading protocols may emerge, though overhead will likely persist.",
                 "source_ids": [
                   "aaronson-2015"
                 ]
               },
               {
-                "dimension": "hardware maturity (NISQ, error correction)",
-                "classical": "Classical silicon hardware is highly reliable, highly scalable, and backed by decades of manufacturing refinement.",
-                "quantum": "Current noisy intermediate-scale quantum hardware suffers from gate noise and decoherence, limiting circuits to short depths.",
+                "dimension": "Hardware maturity (NISQ and error correction)",
+                "classical": "Classical silicon hardware operates with negligible error rates at scale.",
+                "quantum": "Current hardware is noisy (NISQ), limited to small qubit counts, and requires error correction.",
                 "maturity": "lab_experimental",
                 "evidence_status": "demonstrated_in_lab_only",
-                "feasibility_today": "Feasible only for specialised physics simulations in controlled laboratory environments, not enterprise automation.",
-                "cost_infrastructure": "Extremely expensive multi-million-dollar dilution refrigerators and specialized control electronics.",
-                "limitations": "Qubit count and error rates restrict circuit depth; fault-tolerant logical qubits remain in early experimental phases.",
-                "practical_applications": "Specialised physics research benchmarks.",
-                "future_outlook": "Possibility: Fault-tolerant architectures with thousands of error-corrected logical qubits may emerge over the coming decades.",
+                "feasibility_today": "Feasible only for small-scale physical benchmarks, not for business automation.",
+                "cost_infrastructure": "Extremely high capital expenditure and specialized laboratory maintenance.",
+                "limitations": "Gate noise and short coherence times destroy large computational sequences.",
+                "practical_applications": "Scientific research, physics experiments, and calibration testing.",
+                "future_outlook": "It is a possibility that fault-tolerant architectures will scale over the coming decades.",
                 "source_ids": [
                   "preskill-2018",
                   "google-qec-2024"
                 ]
               },
               {
-                "dimension": "evidence versus best classical baseline",
-                "classical": "Classical heuristics, Gurobi, and tensor network simulations solve complex problems rapidly and are constantly improving.",
-                "quantum": "Recent quantum experiments claim advantages on specific physical benchmarks, but classical algorithms frequently match or simulate them efficiently.",
-                "maturity": "niche_early_access",
+                "dimension": "Evidence versus best classical baseline",
+                "classical": "Classical models and dequantized algorithms frequently match or outperform claimed quantum speedups.",
+                "quantum": "Demonstrated quantum advantages are mostly confined to contrived or specific physics problems.",
+                "maturity": "theoretical",
                 "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Practical comparisons show classical baselines frequently outperform or match quantum demonstrations.",
-                "cost_infrastructure": "Requires access to specialised quantum cloud services alongside high-performance classical supercomputers for benchmarking.",
-                "limitations": "Demonstrated quantum advantages often rely on engineered datasets or specific physics observables rather than general tasks.",
-                "practical_applications": "Benchmark testing and algorithmic research.",
-                "future_outlook": "Possibility: Rigorous comparative studies may eventually identify narrow problem classes where provable quantum advantages persist against optimized classical solvers.",
+                "feasibility_today": "Classical algorithms easily outpace quantum attempts on text and routine data tasks.",
+                "cost_infrastructure": "Standard cloud infrastructure versus dedicated quantum cloud queues.",
+                "limitations": "Many quantum machine learning models suffer from barren plateaus or classical simulability.",
+                "practical_applications": "Benchmarking and proving theoretical concepts.",
+                "future_outlook": "It is a possibility that certain niche mathematical problems will maintain a provable separation.",
                 "source_ids": [
                   "tang-2019",
-                  "begusic-chan-2024",
-                  "rivas-qml-survey-2026"
+                  "huang-2021",
+                  "cerezo-2025"
                 ]
               },
               {
-                "dimension": "hybrid quantum-classical workflows",
-                "classical": "Purely classical microservices and workflows execute reliably with predictable latencies and automated scaling.",
-                "quantum": "Hybrid algorithms combine classical optimisation loops with quantum co-processors, but suffer from trainability hurdles like barren plateaus.",
+                "dimension": "Hybrid quantum-classical workflows",
+                "classical": "Standard MLOps workflows execute end-to-end automation pipelines locally or in the cloud.",
+                "quantum": "Hybrid algorithms combine classical optimizers with quantum hardware evaluations for small subtasks.",
                 "maturity": "niche_early_access",
                 "evidence_status": "demonstrated_in_lab_only",
-                "feasibility_today": "Feasible only for academic research and proof-of-concept optimisations.",
-                "cost_infrastructure": "Complex hybrid cloud pipelines requiring tight synchronisation between classical schedulers and quantum QPUs.",
-                "limitations": "Barren plateaus and trainability issues severely constrain the scalability of variational hybrid models.",
-                "practical_applications": "Experimental chemical simulation proofs-of-concept.",
-                "future_outlook": "Possibility: Hybrid algorithms might serve as specialised co-processors for complex scientific workloads if trainability hurdles are overcome.",
+                "feasibility_today": "Feasible only for experimental research pilots, not for standard document sorting.",
+                "cost_infrastructure": "Requires integrated classical HPC clusters alongside quantum backends.",
+                "limitations": "Communication overhead between classical and quantum nodes slows execution.",
+                "practical_applications": "Small-scale proof-of-concept optimization trials.",
+                "future_outlook": "It is a possibility that hybrid orchestration will handle specialized enterprise optimization problems.",
                 "source_ids": [
-                  "cerezo-2025",
+                  "dupont-maxcut-2025",
                   "peruzzo-2014"
                 ]
               }
             ],
             "better_today": "classical",
-            "useful_today_classical": "Classical automation reliably formats documents, categorises text, and retrieves information with high speed and zero infrastructure overhead.",
-            "useful_today_quantum": "Quantum computing provides no utility for routine document and categorisation tasks today, remaining strictly a laboratory research tool.",
+            "useful_today_classical": "Classical AI models provide fast, highly accurate, and cost-effective automation for document formatting, categorisation, and retrieval.",
+            "useful_today_quantum": "Quantum computing offers no utility for routine administrative automation tasks, remaining strictly confined to scientific and physics experiments.",
             "hype_warnings": [
-              "Quantum computers will soon replace classical LLMs for everyday office automation.",
-              "Quantum speedups apply automatically to all data processing and categorisation tasks.",
-              "Current NISQ processors offer commercial advantages for enterprise data workflows."
+              "Quantum computers will soon accelerate everyday document processing and AI workflows.",
+              "Quantum algorithms replace classical LLMs for content categorisation and text retrieval."
+            ]
+          },
+          "sources": [
+            {
+              "id": "preskill-2018",
+              "title": "Quantum Computing in the NISQ era and beyond",
+              "authors": "Preskill",
+              "venue": "Quantum 2, 79",
+              "date": "2018-08-06",
+              "url": "https://quantum-journal.org/papers/q-2018-08-06-79/",
+              "doi": "10.22331/q-2018-08-06-79",
+              "kind": "peer_reviewed_perspective",
+              "key_finding": "Introduced 'NISQ' (noisy intermediate-scale quantum): devices of roughly 50-100 qubits whose gate noise limits circuit size; a stepping stone, not the destination, with fault tolerance the long-term goal.",
+              "limitations": "Expert perspective from 2018; hardware has advanced, though noise remains the central constraint.",
+              "relevance": "Frames what present-day hardware can and cannot do.",
+              "topics": [
+                "quantum"
+              ]
+            },
+            {
+              "id": "aaronson-2015",
+              "title": "Read the fine print",
+              "authors": "Aaronson",
+              "venue": "Nature Physics 11, 291-293",
+              "date": "2015-04",
+              "url": "https://www.nature.com/articles/nphys3272",
+              "doi": "10.1038/nphys3272",
+              "kind": "peer_reviewed_perspective",
+              "key_finding": "Argues that headline exponential speedups for quantum machine learning (illustrated with the HHL linear-systems algorithm) depend on caveats about loading input data, the conditioning of the problem and reading out a result.",
+              "limitations": "Opinion essay focused on HHL-style algorithms; some caveats have been partly addressed for specific problems.",
+              "relevance": "Data-encoding and readout overhead can erase theoretical speedups.",
+              "topics": [
+                "quantum"
+              ]
+            },
+            {
+              "id": "tang-2019",
+              "title": "A quantum-inspired classical algorithm for recommendation systems",
+              "authors": "Tang",
+              "venue": "STOC 2019, pp. 217-228 (arXiv:1807.04271)",
+              "date": "2019-06",
+              "url": "https://arxiv.org/abs/1807.04271",
+              "doi": null,
+              "kind": "peer_reviewed_theory",
+              "key_finding": "Gave a classical algorithm matching the quantum recommendation-system algorithm up to a polynomial slowdown under the same input-access assumptions, removing the claimed exponential speedup.",
+              "limitations": "Theoretical, under specific sampling-access assumptions; says nothing about every problem or about constant factors in practice.",
+              "relevance": "A flagship 'quantum speedup' for recommendations was dequantized: relevant to e-commerce recommendation claims.",
+              "topics": [
+                "quantum",
+                "ecommerce"
+              ]
+            },
+            {
+              "id": "huang-2021",
+              "title": "Power of data in quantum machine learning",
+              "authors": "Huang et al.",
+              "venue": "Nature Communications 12, 2631",
+              "date": "2021-05",
+              "url": "https://www.nature.com/articles/s41467-021-22539-9",
+              "doi": "10.1038/s41467-021-22539-9",
+              "kind": "peer_reviewed_theory",
+              "key_finding": "Shows that classical models given training data can be competitive with quantum models, proposes a test for whether a dataset could favour a quantum model, and shows a prediction advantage only on engineered datasets up to 30 qubits.",
+              "limitations": "The demonstrated advantage is on constructed datasets, not natural real-world data.",
+              "relevance": "Separates theoretical possibility from demonstrated practical advantage for QML.",
+              "topics": [
+                "quantum"
+              ]
+            },
+            {
+              "id": "cerezo-2025",
+              "title": "Does provable absence of barren plateaus imply classical simulability?",
+              "authors": "Cerezo et al.",
+              "venue": "Nature Communications 16, 7907",
+              "date": "2025-08-25",
+              "url": "https://www.nature.com/articles/s41467-025-63099-6",
+              "doi": "10.1038/s41467-025-63099-6",
+              "kind": "peer_reviewed_perspective",
+              "key_finding": "Collects evidence that many variational quantum models whose training avoids barren plateaus may also be classically simulable, so trainability and quantum advantage may be in tension; the authors discuss exceptions and open questions.",
+              "limitations": "A perspective article presenting case-by-case evidence, not a proof for all models; leaves room for provable advantages.",
+              "relevance": "Core caution for variational algorithms (QNNs, VQE, QAOA).",
+              "topics": [
+                "quantum"
+              ]
+            },
+            {
+              "id": "google-qec-2024",
+              "title": "Quantum error correction below the surface code threshold",
+              "authors": "Google Quantum AI and collaborators",
+              "venue": "Nature 638, 920-926",
+              "date": "2024-12",
+              "url": "https://www.nature.com/articles/s41586-024-08449-y",
+              "doi": "10.1038/s41586-024-08449-y",
+              "kind": "peer_reviewed_experiment",
+              "key_finding": "Demonstrated surface-code logical memories on a 105-qubit chip whose error rate fell as code distance grew (distance 7 reached 0.143% error per cycle, 2.4x better than its best physical qubit).",
+              "limitations": "Preserves one logical qubit; useful fault-tolerant computation needs far more logical qubits and operations, so this is a milestone, not a working fault-tolerant computer.",
+              "relevance": "Evidence that error correction works in principle on hardware, while scale remains far away.",
+              "topics": [
+                "quantum"
+              ]
+            },
+            {
+              "id": "dupont-maxcut-2025",
+              "title": "Benchmarking quantum optimization for the maximum-cut problem on a superconducting quantum computer",
+              "authors": "Dupont, Sundar, Evert, Bernal Neira, Peng, Jeffrey and Hodson",
+              "venue": "Physical Review Applied 23, 014045 (arXiv:2404.17579)",
+              "date": "2025-01-22",
+              "url": "https://doi.org/10.1103/PhysRevApplied.23.014045",
+              "doi": "10.1103/PhysRevApplied.23.014045",
+              "kind": "peer_reviewed_experiment",
+              "key_finding": "Runs a hybrid quantum-classical algorithm inspired by semidefinite-programming approaches on a superconducting quantum computer, using problem structure to handle 3-regular MaxCut instances of up to several thousand variables over thousands of random instances, with an average approximation ratio of 99%. Compared with Gurobi, simulated annealing and the Burer-Monteiro algorithm, the approach is reported as competitive against Gurobi but short of the other classical heuristics on a projected 100-qubit machine; the authors discuss routes to close the gap and the prospect of a practical speedup.",
+              "limitations": "Read from the journal and arXiv abstracts only (full text is paywalled; the arXiv v2 abstract matches the published article). The large-scale comparison is a run-time projection for a hypothetical 100-qubit machine rather than a measured large-scale hardware run; one problem family and one hardware platform; a future speedup is stated as a prospect, not shown.",
+              "relevance": "A concrete benchmark of a hybrid quantum optimisation method against strong classical solvers.",
+              "topics": [
+                "quantum",
+                "ecommerce"
+              ]
+            },
+            {
+              "id": "peruzzo-2014",
+              "title": "A variational eigenvalue solver on a photonic quantum processor",
+              "authors": "Peruzzo et al.",
+              "venue": "Nature Communications 5, 4213",
+              "date": "2014-07",
+              "url": "https://www.nature.com/articles/ncomms5213",
+              "doi": "10.1038/ncomms5213",
+              "kind": "peer_reviewed_experiment",
+              "key_finding": "Introduced the variational quantum eigensolver (VQE), a hybrid quantum-classical method with reduced coherence-time needs, demonstrated on the HeH+ ground-state energy.",
+              "limitations": "A two-electron molecule; scaling to molecules of industrial interest remains unproven.",
+              "relevance": "Origin of hybrid quantum-classical algorithms used on NISQ hardware.",
+              "topics": [
+                "quantum",
+                "medical"
+              ]
+            },
+            {
+              "id": "rivas-qml-survey-2026",
+              "title": "Quantum Machine Learning: An Experimental Survey",
+              "authors": "Rivas, Resto, Rodriguez, Dajani and Alzahrani",
+              "venue": "Quantum Reports 8(4), 123 (MDPI)",
+              "date": "2026-11-12",
+              "url": "https://doi.org/10.3390/quantum8040123",
+              "doi": "10.3390/quantum8040123",
+              "kind": "peer_reviewed_review",
+              "key_finding": "A bounded critical survey of 107 experimental QML studies first released from 2024 to 6 August 2026 (searched in arXiv, IEEE Xplore and the ACM Digital Library, reported following PRISMA 2020), using a Quantum AI Stack framework, seven weighted appraisal criteria and a five-level maturity model. It finds that the best-corroborated evidence (quantum feature learning, quantum neural networks, hybrid quantum AI, quantum optimisation) mostly establishes parity with classical methods rather than advantage, that no capability is deployable, that surviving benefits are narrow and study-specific, and that null or negative findings occur at every level of evidence quality.",
+              "limitations": "Read from the abstract only (the publisher page blocked automated access; the abstract came via OpenAlex). A bounded keyword-search survey of three databases dominated by recent studies of mixed quality; its maturity levels are described as provisional because inter-rater agreement was limited. Parity so far is not a proof that quantum advantage is impossible.",
+              "relevance": "The most recent independent look at the QML evidence base; supports 'parity, not advantage, and not deployable'.",
+              "topics": [
+                "quantum"
+              ]
+            }
+          ]
+        },
+        {
+          "level": "medium",
+          "example_tasks": [
+            "E-commerce support and product recommendation",
+            "Inventory, routing and scheduling optimisation",
+            "Order-status processing and transaction preparation"
+          ],
+          "analysis": {
+            "comparisons": [
+              {
+                "dimension": "Core capability for task type",
+                "classical": "Classical AI handles routing, scheduling, and recommendations using advanced heuristics, graph algorithms, and machine learning models with high maturity and proven reliability.",
+                "quantum": "Quantum algorithms like QAOA explore combinatorial solution spaces, but recent reviews find they mostly achieve parity with classical baselines rather than proven advantage.",
+                "maturity": "lab_experimental",
+                "evidence_status": "classically_matched_or_beaten",
+                "feasibility_today": "Feasible only as small-scale hybrid demonstrations or simulated benchmarks on near-term hardware.",
+                "cost_infrastructure": "Requires specialized cryogenic dilution refrigerators and access to cloud-linked quantum hardware platforms.",
+                "limitations": "Gate noise, limited qubit counts, and the absence of fault tolerance severely restrict problem size.",
+                "practical_applications": "Toy optimization models, exploratory scheduling prototypes, and small-scale routing benchmarks.",
+                "future_outlook": "Possibility: Fault-tolerant architectures might eventually accelerate specific combinatorial optimization tasks.",
+                "source_ids": [
+                  "blekos-qaoa-2024",
+                  "rivas-qml-survey-2026"
+                ]
+              },
+              {
+                "dimension": "Data loading and encoding overhead",
+                "classical": "Classical systems natively process large tables, vectors, and embeddings without complex state preparation bottlenecks.",
+                "quantum": "Loading classical data into quantum states can incur an exponential bottleneck that wipes out theoretical algorithmic speedups.",
+                "maturity": "theoretical",
+                "evidence_status": "theoretical_only",
+                "feasibility_today": "Impractical for high-throughput business data pipelines due to state preparation and readout costs.",
+                "cost_infrastructure": "Requires costly quantum RAM or extensive circuit depth for data encoding operations.",
+                "limitations": "The I/O bottleneck remains a major theoretical hurdle for quantum machine learning and recommendation systems.",
+                "practical_applications": "None currently deployed in commercial automation pipelines.",
+                "future_outlook": "Possibility: Efficient quantum memory architectures could someday alleviate input loading overhead.",
+                "source_ids": [
+                  "aaronson-2015",
+                  "tang-2019"
+                ]
+              },
+              {
+                "dimension": "Hardware maturity (NISQ, error correction)",
+                "classical": "Classical silicon hardware provides highly reliable, mature, and massively scalable computing resources.",
+                "quantum": "Current noisy intermediate-scale quantum devices are constrained by gate errors, though recent experiments demonstrate logical qubit error suppression.",
+                "maturity": "lab_experimental",
+                "evidence_status": "demonstrated_in_lab_only",
+                "feasibility_today": "Restricted to physics-simulation benchmarks and small laboratory experiments.",
+                "cost_infrastructure": "Extremely high capital expenditure, specialized facilities, and specialized cooling infrastructure.",
+                "limitations": "Physical error rates limit circuit depth and prevent large-scale fault-tolerant execution.",
+                "practical_applications": "Basic physics experiments and demonstration of logical error suppression.",
+                "future_outlook": "Possibility: Scalable error-corrected quantum computers may emerge over the coming decades.",
+                "source_ids": [
+                  "preskill-2018",
+                  "google-qec-2024"
+                ]
+              },
+              {
+                "dimension": "Evidence versus best classical baseline",
+                "classical": "Classical heuristics like Gurobi, simulated annealing, and tensor network simulations solve complex problems efficiently and are regularly improved.",
+                "quantum": "Advanced classical simulation methods frequently match or outperform reported quantum experiments, neutralizing claimed advantages.",
+                "maturity": "lab_experimental",
+                "evidence_status": "classically_matched_or_beaten",
+                "feasibility_today": "Classical baselines remain superior across all standard automation and optimization benchmarks.",
+                "cost_infrastructure": "Standard high-performance computing clusters or cloud servers.",
+                "limitations": "Quantum demonstrations are often vulnerable to classical simulation attacks and dequantization.",
+                "practical_applications": "Rigorous benchmarking and validation of hybrid quantum-classical algorithms.",
+                "future_outlook": "Possibility: Future hardware generations might establish separation from classical algorithms on specific tasks.",
+                "source_ids": [
+                  "tang-2019",
+                  "begusic-chan-2024"
+                ]
+              },
+              {
+                "dimension": "Hybrid quantum-classical workflows",
+                "classical": "Classical workflows integrate seamlessly with enterprise software, APIs, and real-time automation pipelines.",
+                "quantum": "Hybrid algorithms combine variational quantum circuits with classical optimizers, but face trainability issues like barren plateaus.",
+                "maturity": "niche_early_access",
+                "evidence_status": "classically_matched_or_beaten",
+                "feasibility_today": "Usable for academic research and experimental enterprise pilots via cloud quantum services.",
+                "cost_infrastructure": "Requires hybrid cloud architectures connecting classical HPC nodes with quantum processing units.",
+                "limitations": "Barren plateaus and trainability bottlenecks hinder scaling to industrially relevant problem sizes.",
+                "practical_applications": "Early-stage R&D pilots in logistics, scheduling, and materials discovery.",
+                "future_outlook": "Possibility: Tighter hybrid integration could provide niche advantages in specialized enterprise optimization tasks.",
+                "source_ids": [
+                  "cerezo-2025",
+                  "dupont-maxcut-2025"
+                ]
+              }
+            ],
+            "better_today": "classical",
+            "useful_today_classical": "Classical AI and traditional operations research tools handle routing, scheduling, inventory management, and recommendations reliably at scale.",
+            "useful_today_quantum": "Quantum computers are currently useful only for specialized physics simulations, proof-of-concept hybrid experiments, and cryptographic research.",
+            "hype_warnings": [
+              "Claiming quantum computers can instantly solve enterprise scheduling or routing problems today",
+              "Assuming quantum computing will replace classical large language models or business automation tools",
+              "Ignoring the exponential data-loading and state preparation bottlenecks in quantum algorithms"
             ]
           },
           "sources": [
@@ -210,222 +458,6 @@
               ]
             },
             {
-              "id": "peruzzo-2014",
-              "title": "A variational eigenvalue solver on a photonic quantum processor",
-              "authors": "Peruzzo et al.",
-              "venue": "Nature Communications 5, 4213",
-              "date": "2014-07",
-              "url": "https://www.nature.com/articles/ncomms5213",
-              "doi": "10.1038/ncomms5213",
-              "kind": "peer_reviewed_experiment",
-              "key_finding": "Introduced the variational quantum eigensolver (VQE), a hybrid quantum-classical method with reduced coherence-time needs, demonstrated on the HeH+ ground-state energy.",
-              "limitations": "A two-electron molecule; scaling to molecules of industrial interest remains unproven.",
-              "relevance": "Origin of hybrid quantum-classical algorithms used on NISQ hardware.",
-              "topics": [
-                "quantum",
-                "medical"
-              ]
-            },
-            {
-              "id": "rivas-qml-survey-2026",
-              "title": "Quantum Machine Learning: An Experimental Survey",
-              "authors": "Rivas, Resto, Rodriguez, Dajani and Alzahrani",
-              "venue": "Quantum Reports 8(4), 123 (MDPI)",
-              "date": "2026-11-12",
-              "url": "https://doi.org/10.3390/quantum8040123",
-              "doi": "10.3390/quantum8040123",
-              "kind": "peer_reviewed_review",
-              "key_finding": "A bounded critical survey of 107 experimental QML studies first released from 2024 to 6 August 2026 (searched in arXiv, IEEE Xplore and the ACM Digital Library, reported following PRISMA 2020), using a Quantum AI Stack framework, seven weighted appraisal criteria and a five-level maturity model. It finds that the best-corroborated evidence (quantum feature learning, quantum neural networks, hybrid quantum AI, quantum optimisation) mostly establishes parity with classical methods rather than advantage, that no capability is deployable, that surviving benefits are narrow and study-specific, and that null or negative findings occur at every level of evidence quality.",
-              "limitations": "Read from the abstract only (the publisher page blocked automated access; the abstract came via OpenAlex). A bounded keyword-search survey of three databases dominated by recent studies of mixed quality; its maturity levels are described as provisional because inter-rater agreement was limited. Parity so far is not a proof that quantum advantage is impossible.",
-              "relevance": "The most recent independent look at the QML evidence base; supports 'parity, not advantage, and not deployable'.",
-              "topics": [
-                "quantum"
-              ]
-            }
-          ]
-        },
-        {
-          "level": "medium",
-          "example_tasks": [
-            "E-commerce support and product recommendation",
-            "Inventory, routing and scheduling optimisation",
-            "Order-status processing and transaction preparation"
-          ],
-          "analysis": {
-            "comparisons": [
-              {
-                "dimension": "Core capability for task type",
-                "classical": "Classical AI and operations research algorithms solve routing, scheduling, and recommendation tasks daily using mature heuristics and exact solvers.",
-                "quantum": "Quantum algorithms exist for optimisation and simulation, but none provide a proven end-to-end commercial advantage for standard business tasks.",
-                "maturity": "niche_early_access",
-                "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Feasible only as experimental hybrid runs or proof-of-concept tests for small problem instances.",
-                "cost_infrastructure": "Requires specialized cryogenic dilution refrigerators, microwave electronics, and cloud access to rare QPUs.",
-                "limitations": "Gate noise, limited qubit counts, and the absence of fault tolerance restrict problem size and accuracy.",
-                "practical_applications": "Toy-model physics simulations and early-stage algorithmic benchmarking.",
-                "future_outlook": "Possibility that fault-tolerant devices could eventually speed up specific linear algebra or simulation subroutines.",
-                "source_ids": [
-                  "preskill-2018",
-                  "rivas-qml-survey-2026"
-                ]
-              },
-              {
-                "dimension": "Data loading and encoding overhead",
-                "classical": "Classical models ingest large datasets natively via standard memory pipelines with minimal pre-processing overhead.",
-                "quantum": "Encoding classical data into quantum states can incur severe bottlenecks that erase theoretical algorithm speedups.",
-                "maturity": "theoretical",
-                "evidence_status": "theoretical_only",
-                "feasibility_today": "Not feasible for large-scale enterprise databases due to state preparation complexity.",
-                "cost_infrastructure": "High computational overhead for classical pre-processing before circuit execution.",
-                "limitations": "The quantum state preparation problem remains a major theoretical and practical bottleneck.",
-                "practical_applications": "None in commercial production; restricted to theoretical analysis.",
-                "future_outlook": "Possibility of efficient RAM-like quantum memory interfaces if hardware advances significantly.",
-                "source_ids": [
-                  "aaronson-2015",
-                  "tang-2019"
-                ]
-              },
-              {
-                "dimension": "Hardware maturity and error correction",
-                "classical": "Classical hardware consists of highly reliable silicon processors with robust error-correcting memory architectures.",
-                "quantum": "Current quantum hardware operates in the Noisy Intermediate-Scale Quantum regime with physical qubits prone to decoherence.",
-                "maturity": "lab_experimental",
-                "evidence_status": "demonstrated_in_lab_only",
-                "feasibility_today": "Feasible for small physical demonstrations and basic error-correction milestone experiments.",
-                "cost_infrastructure": "Extremely high capital expenditure, specialized facilities, and specialized maintenance teams required.",
-                "limitations": "High error rates per gate limit circuit depth and prevent scaling to large business problems.",
-                "practical_applications": "Physical baseline benchmarking and surface-code memory demonstrations.",
-                "future_outlook": "Possibility of million-qubit fault-tolerant systems in future decades.",
-                "source_ids": [
-                  "preskill-2018",
-                  "google-qec-2024"
-                ]
-              },
-              {
-                "dimension": "Optimisation and hybrid workflows",
-                "classical": "Classical solvers like Gurobi and heuristic algorithms handle complex industrial routing and scheduling efficiently.",
-                "quantum": "Hybrid quantum-classical algorithms attempt to offload specific subroutines to QPUs, but often match or lag classical baselines.",
-                "maturity": "niche_early_access",
-                "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Feasible for small benchmark graphs and academic test problems.",
-                "cost_infrastructure": "Requires tight integration between classical high-performance computing clusters and quantum backends.",
-                "limitations": "Barren plateaus, trainability issues, and strong classical competitors limit practical utility.",
-                "practical_applications": "Experimental MaxCut and combinatorial optimization benchmarking.",
-                "future_outlook": "Possibility that specialized hybrid heuristics could offer niche speedups for certain structured problems.",
-                "source_ids": [
-                  "blekos-qaoa-2024",
-                  "dupont-maxcut-2025"
-                ]
-              },
-              {
-                "dimension": "Evidence versus classical baselines",
-                "classical": "Classical algorithms are heavily optimized, continuously benchmarked, and deployed at global scale.",
-                "quantum": "Many claimed quantum advantages are matched or surpassed by improved classical algorithms or tensor network simulations.",
-                "maturity": "theoretical",
-                "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Feasible only when comparing against deliberately weakened classical baselines.",
-                "cost_infrastructure": "Requires ongoing auditing and classical simulation resources for verification.",
-                "limitations": "Lack of universally accepted real-world datasets where quantum models prove superior without artificial constraints.",
-                "practical_applications": "Academic rigor testing, algorithm dequantization research, and verification studies.",
-                "future_outlook": "Possibility of finding isolated problems where quantum models demonstrate certified asymptotic separation.",
-                "source_ids": [
-                  "tang-2019",
-                  "begusic-chan-2024"
-                ]
-              }
-            ],
-            "better_today": "classical",
-            "useful_today_classical": "Classical AI and optimization tools handle enterprise tasks such as routing, scheduling, e-commerce support, and inventory management with high reliability and proven ROI.",
-            "useful_today_quantum": "Quantum computers serve as experimental research platforms for physics simulations and algorithm testing, but offer no practical utility for standard commercial automation tasks today.",
-            "hype_warnings": [
-              "Claiming quantum computers can instantly solve enterprise routing and logistics problems",
-              "Stating that quantum algorithms replace classical LLMs or traditional machine learning",
-              "Confusing theoretical speedups with demonstrated commercial advantages"
-            ]
-          },
-          "sources": [
-            {
-              "id": "preskill-2018",
-              "title": "Quantum Computing in the NISQ era and beyond",
-              "authors": "Preskill",
-              "venue": "Quantum 2, 79",
-              "date": "2018-08-06",
-              "url": "https://quantum-journal.org/papers/q-2018-08-06-79/",
-              "doi": "10.22331/q-2018-08-06-79",
-              "kind": "peer_reviewed_perspective",
-              "key_finding": "Introduced 'NISQ' (noisy intermediate-scale quantum): devices of roughly 50-100 qubits whose gate noise limits circuit size; a stepping stone, not the destination, with fault tolerance the long-term goal.",
-              "limitations": "Expert perspective from 2018; hardware has advanced, though noise remains the central constraint.",
-              "relevance": "Frames what present-day hardware can and cannot do.",
-              "topics": [
-                "quantum"
-              ]
-            },
-            {
-              "id": "aaronson-2015",
-              "title": "Read the fine print",
-              "authors": "Aaronson",
-              "venue": "Nature Physics 11, 291-293",
-              "date": "2015-04",
-              "url": "https://www.nature.com/articles/nphys3272",
-              "doi": "10.1038/nphys3272",
-              "kind": "peer_reviewed_perspective",
-              "key_finding": "Argues that headline exponential speedups for quantum machine learning (illustrated with the HHL linear-systems algorithm) depend on caveats about loading input data, the conditioning of the problem and reading out a result.",
-              "limitations": "Opinion essay focused on HHL-style algorithms; some caveats have been partly addressed for specific problems.",
-              "relevance": "Data-encoding and readout overhead can erase theoretical speedups.",
-              "topics": [
-                "quantum"
-              ]
-            },
-            {
-              "id": "tang-2019",
-              "title": "A quantum-inspired classical algorithm for recommendation systems",
-              "authors": "Tang",
-              "venue": "STOC 2019, pp. 217-228 (arXiv:1807.04271)",
-              "date": "2019-06",
-              "url": "https://arxiv.org/abs/1807.04271",
-              "doi": null,
-              "kind": "peer_reviewed_theory",
-              "key_finding": "Gave a classical algorithm matching the quantum recommendation-system algorithm up to a polynomial slowdown under the same input-access assumptions, removing the claimed exponential speedup.",
-              "limitations": "Theoretical, under specific sampling-access assumptions; says nothing about every problem or about constant factors in practice.",
-              "relevance": "A flagship 'quantum speedup' for recommendations was dequantized: relevant to e-commerce recommendation claims.",
-              "topics": [
-                "quantum",
-                "ecommerce"
-              ]
-            },
-            {
-              "id": "google-qec-2024",
-              "title": "Quantum error correction below the surface code threshold",
-              "authors": "Google Quantum AI and collaborators",
-              "venue": "Nature 638, 920-926",
-              "date": "2024-12",
-              "url": "https://www.nature.com/articles/s41586-024-08449-y",
-              "doi": "10.1038/s41586-024-08449-y",
-              "kind": "peer_reviewed_experiment",
-              "key_finding": "Demonstrated surface-code logical memories on a 105-qubit chip whose error rate fell as code distance grew (distance 7 reached 0.143% error per cycle, 2.4x better than its best physical qubit).",
-              "limitations": "Preserves one logical qubit; useful fault-tolerant computation needs far more logical qubits and operations, so this is a milestone, not a working fault-tolerant computer.",
-              "relevance": "Evidence that error correction works in principle on hardware, while scale remains far away.",
-              "topics": [
-                "quantum"
-              ]
-            },
-            {
-              "id": "begusic-chan-2024",
-              "title": "Fast classical simulation of evidence for the utility of quantum computing before fault tolerance",
-              "authors": "Begusic and Chan",
-              "venue": "Science Advances (arXiv:2308.05077)",
-              "date": "2024-01",
-              "url": "https://arxiv.org/abs/2308.05077",
-              "doi": null,
-              "kind": "peer_reviewed_experiment",
-              "key_finding": "Showed sparse-Pauli-dynamics and tensor-network classical methods can simulate the IBM experiment's observables orders of magnitude faster than the reported quantum runtime.",
-              "limitations": "Addresses that specific experiment; it does not show all such experiments are classically tractable.",
-              "relevance": "Shows why claimed quantum advantage must be checked against the best classical baseline.",
-              "topics": [
-                "quantum"
-              ]
-            },
-            {
               "id": "blekos-qaoa-2024",
               "title": "A review on Quantum Approximate Optimization Algorithm and its variants",
               "authors": "Blekos et al.",
@@ -487,92 +519,93 @@
           "analysis": {
             "comparisons": [
               {
-                "dimension": "Simulation and VQE (Variational Quantum Eigensolver)",
-                "classical": "Classical molecular dynamics, density functional theory, and deep learning surrogates solve many chemical simulation tasks efficiently on standard clusters.",
-                "quantum": "NISQ and early fault-tolerant processors compute expectation values and ground-state energies for small model molecules.",
+                "dimension": "Core capability for molecule and drug simulation",
+                "classical": "Classical molecular dynamics, DFT, and classical ML models handle large biological systems routinely with high accuracy.",
+                "quantum": "Quantum processors simulate small model systems and specific physics benchmarks via algorithms like VQE, but cannot scale to large biological molecules today.",
                 "maturity": "lab_experimental",
-                "evidence_status": "demonstrated_in_lab_only",
-                "feasibility_today": "Feasible only for small molecules and proof-of-principle physics models, far below the scale required for industrial drug discovery.",
-                "cost_infrastructure": "Requires cryogenic dilution refrigerators, microwave control electronics, and specialized quantum programming expertise.",
-                "limitations": "Barren plateaus, decoherence errors, and severe scaling overhead limit applicability to tiny molecular systems.",
-                "practical_applications": "Academic benchmark studies of simple molecules (such as HeH+) and exploratory quantum chemistry frameworks.",
-                "future_outlook": "Possibility: fault-tolerant machines could eventually simulate complex molecular dynamics beyond classical reach.",
+                "evidence_status": "classically_matched_or_beaten",
+                "feasibility_today": "Feasible only for tiny proof-of-concept molecules due to strict coherence limits.",
+                "cost_infrastructure": "Requires specialized cryogenic dilution refrigerators, expensive high-precision calibration, and tight integration.",
+                "limitations": "NISQ noise, barren plateaus, and heavy error-mitigation overhead restrict useful circuit depth severely.",
+                "practical_applications": "Toy molecular binding models, pedagogical demonstrations, and small-scale physics benchmarking.",
+                "future_outlook": "Possibility that fault-tolerant machines could aid complex drug discovery once error correction scales.",
                 "source_ids": [
                   "peruzzo-2014",
                   "zhang-nmr-2025"
                 ]
               },
               {
-                "dimension": "Data Loading and Encoding Overhead",
-                "classical": "Classical models ingest large structured and unstructured datasets directly into GPU memory with straightforward pipelines.",
-                "quantum": "Encoding classical data into quantum states requires deep circuits, creating severe state-preparation bottlenecks.",
+                "dimension": "Data loading and encoding overhead",
+                "classical": "Classical algorithms ingest dense real-world data and vectors directly with high efficiency and low conversion cost.",
+                "quantum": "Quantum machine learning models face a severe bottleneck loading classical clinical or real-world data into quantum states.",
                 "maturity": "theoretical",
                 "evidence_status": "theoretical_only",
-                "feasibility_today": "Impractical for high-dimensional clinical or medical datasets due to the exponential cost of amplitude encoding.",
-                "cost_infrastructure": "High computational overhead for classical pre-processing computers feeding quantum state preparation routines.",
-                "limitations": "Data loading bottlenecks frequently negate theoretical quantum algorithmic speedups when processing real-world data.",
-                "practical_applications": "Toy problems and specialized synthetic benchmark tasks designed to test small state encoders.",
-                "future_outlook": "Possibility: advanced QRAM or efficient tensor loading protocols could alleviate encoding bottlenecks.",
+                "feasibility_today": "High input-encoding overhead generally negates theoretical speedups for practical datasets.",
+                "cost_infrastructure": "Demands complex quantum random access memory or extensive circuit preparations that consume quantum resources.",
+                "limitations": "Loading bottlenecks and input preparation costs undermine many headline exponential speedups.",
+                "practical_applications": "None for real-world clinical documentation or medical record summarisation.",
+                "future_outlook": "Possibility of improved loading protocols if advanced quantum memory architectures become viable.",
                 "source_ids": [
                   "aaronson-2015",
                   "tang-2019"
                 ]
               },
               {
-                "dimension": "Hardware Maturity (NISQ and Error Correction)",
-                "classical": "Mature, highly reliable classical semiconductor hardware scales efficiently across massive distributed cloud data centers.",
-                "quantum": "Noisy intermediate-scale quantum devices possess limited qubit counts and high gate error rates.",
+                "dimension": "Hardware maturity and error correction",
+                "classical": "Classical computing platforms are highly mature, stable, fault-tolerant, and globally scalable for heavy production.",
+                "quantum": "Current noisy intermediate-scale quantum devices preserve very few logical qubits and require constant error mitigation.",
                 "maturity": "lab_experimental",
                 "evidence_status": "demonstrated_in_lab_only",
-                "feasibility_today": "Feasible only for isolated physics demonstrations and small logical memory experiments rather than production workloads.",
-                "cost_infrastructure": "Exceedingly expensive specialized lab facilities with strict environmental and electromagnetic shielding requirements.",
-                "limitations": "Physical noise limits circuit depth and execution fidelity, requiring massive overhead for error correction.",
-                "practical_applications": "Basic surface-code logical memory trials and benchmarking of physical qubit error suppression.",
-                "future_outlook": "Possibility: fault-tolerant architectures with millions of physical qubits could enable stable long-running computations.",
+                "feasibility_today": "Experimental hardware demonstrates surface-code logical memories, but full fault tolerance is not yet achieved.",
+                "cost_infrastructure": "Extremely high capital expenditure, specialized cryogenic hardware, and specialized engineering teams.",
+                "limitations": "Physical qubit noise limits execution to shallow circuits before decoherence ruins computations.",
+                "practical_applications": "Physics research experiments and quantum hardware benchmarking.",
+                "future_outlook": "Possibility of reliable fault-tolerant quantum computers over the next decade.",
                 "source_ids": [
                   "preskill-2018",
                   "google-qec-2024"
                 ]
               },
               {
-                "dimension": "Quantum Machine Learning and QNNs",
-                "classical": "Deep learning models achieve high accuracy on clinical decision support, medical imaging, and text summarization.",
-                "quantum": "Quantum neural networks and quantum feature models show theoretical capacity advantages but mostly match classical performance.",
+                "dimension": "Evidence versus best classical baseline",
+                "classical": "State-of-the-art classical algorithms, tensor networks, and heuristic solvers frequently match or beat quantum approaches.",
+                "quantum": "Recent QML surveys show parity or null findings rather than robust commercial advantage over classical baselines.",
                 "maturity": "lab_experimental",
                 "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Feasible only for small-scale simulations and low-dimensional engineered datasets.",
-                "cost_infrastructure": "Requires hybrid classical-quantum infrastructure where classical processors orchestrate quantum parameter updates.",
-                "limitations": "Contested speedup claims, trainability issues like barren plateaus, and lack of proven commercial advantage on real data.",
-                "practical_applications": "Academic research into hybrid quantum-classical classifiers and exploratory feature mapping.",
-                "future_outlook": "Possibility: future fault-tolerant algorithms might offer tailored advantages for specific high-dimensional learning tasks.",
+                "feasibility_today": "Demonstrated quantum advantages are largely confined to artificial engineered datasets or specific physics tasks.",
+                "cost_infrastructure": "Running classical simulation baselines requires high-performance computing clusters.",
+                "limitations": "Many quantum neural network and optimization claims are challenged by stronger classical simulation methods.",
+                "practical_applications": "Benchmarking and academic study of quantum versus classical generalization.",
+                "future_outlook": "Possibility that future algorithms will find specific problems where classical baselines fail entirely.",
                 "source_ids": [
                   "huang-2021",
                   "rivas-qml-survey-2026"
                 ]
               },
               {
-                "dimension": "Optimisation (QAOA and Hybrid Solvers)",
-                "classical": "Classical solvers (e.g., Gurobi, heuristics) efficiently solve large-scale routing and combinatorial optimization tasks.",
-                "quantum": "QAOA and hybrid quantum-classical semidefinite programming algorithms provide near-term approximation heuristics.",
-                "maturity": "lab_experimental",
+                "dimension": "Hybrid quantum-classical workflows",
+                "classical": "Classical pipelines manage end-to-end clinical decision support, record summarisation, and data processing seamlessly.",
+                "quantum": "Hybrid algorithms combine variational quantum circuits with classical optimizers to mitigate short coherence times.",
+                "maturity": "niche_early_access",
                 "evidence_status": "classically_matched_or_beaten",
-                "feasibility_today": "Feasible for small problem instances; larger scales rely on hardware simulations or projected performance.",
-                "cost_infrastructure": "Hybrid cloud compute architecture combining classical optimization servers with quantum QPUs.",
-                "limitations": "Current devices struggle with noise and scale, often performing comparably to or behind classical heuristics.",
-                "practical_applications": "Research into graph optimization, MaxCut benchmarks, and scheduling proof-of-concepts.",
-                "future_outlook": "Possibility: optimized quantum hardware could eventually accelerate specific combinatorial search problems.",
+                "feasibility_today": "Feasible for small optimization and parameter tuning studies, but trails classical heuristics like Gurobi.",
+                "cost_infrastructure": "Requires tight integration between classical supercomputers and quantum processor control units.",
+                "limitations": "Trainability bottlenecks, local minima, and slow convergence limit scaling to complex clinical tasks.",
+                "practical_applications": "Early exploratory research in hybrid optimization and routing.",
+                "future_outlook": "Possibility that hybrid workflows will serve as stepping stones toward fault-tolerant applications.",
                 "source_ids": [
-                  "blekos-qaoa-2024",
-                  "dupont-maxcut-2025"
+                  "dupont-maxcut-2025",
+                  "oecd-quantum-2025"
                 ]
               }
             ],
             "better_today": "classical",
-            "useful_today_classical": "Classical AI models reliably power medical record summarisation, clinical decision support, and medical image analysis tasks.",
-            "useful_today_quantum": "Quantum computers execute small-scale physics experiments, error-correction memory milestones, and academic algorithmic proofs.",
+            "useful_today_classical": "Classical AI and statistical models provide robust, scalable capabilities for medical record summarisation, clinical decision support, and molecular informatics.",
+            "useful_today_quantum": "Quantum computing provides experimental testbeds for small physics simulations and algorithmic research, but offers no useful clinical automation today.",
             "hype_warnings": [
-              "Quantum computers can instantly solve any complex drug discovery or medical simulation problem.",
-              "Today's quantum machines outperform classical LLMs and commercial automation software."
+              "Claiming today's quantum computers can instantly revolutionise medical drug discovery or clinical diagnosis",
+              "Treating noisy intermediate-scale quantum devices as fault-tolerant production systems",
+              "Assuming quantum processors can naturally bypass classical data-loading bottlenecks for real-world medical data"
             ]
           },
           "sources": [
@@ -675,23 +708,6 @@
               ]
             },
             {
-              "id": "blekos-qaoa-2024",
-              "title": "A review on Quantum Approximate Optimization Algorithm and its variants",
-              "authors": "Blekos et al.",
-              "venue": "Physics Reports 1068, 1-66 (arXiv:2306.09198)",
-              "date": "2024",
-              "url": "https://arxiv.org/abs/2306.09198",
-              "doi": "10.1016/j.physrep.2024.03.002",
-              "kind": "peer_reviewed_review",
-              "key_finding": "Reviews QAOA variants and asks whether and when QAOA can outperform classical algorithms; includes MaxCut benchmarks and discusses noise and hardware limits.",
-              "limitations": "Review of a fast-moving field; details beyond the abstract were not independently re-verified here.",
-              "relevance": "Standard reference for QAOA in combinatorial optimisation such as logistics and inventory.",
-              "topics": [
-                "quantum",
-                "ecommerce"
-              ]
-            },
-            {
               "id": "dupont-maxcut-2025",
               "title": "Benchmarking quantum optimization for the maximum-cut problem on a superconducting quantum computer",
               "authors": "Dupont, Sundar, Evert, Bernal Neira, Peng, Jeffrey and Hodson",
@@ -740,13 +756,29 @@
               "topics": [
                 "quantum"
               ]
+            },
+            {
+              "id": "oecd-quantum-2025",
+              "title": "A quantum technologies policy primer (OECD Digital Economy Papers No. 371)",
+              "authors": "OECD",
+              "venue": "OECD Digital Economy Papers",
+              "date": "2025",
+              "url": "https://www.oecd.org/en/publications/a-quantum-technologies-policy-primer_fd1153c3-en.html",
+              "doi": null,
+              "kind": "institutional_report",
+              "key_finding": "Describes quantum computing as the least mature of the three quantum technology areas, with fault-tolerant machines that broadly outperform classical computers still a future goal, and flags the long-term risk to current encryption.",
+              "limitations": "Policy overview, not experimental evidence; read in excerpt only during research.",
+              "relevance": "Authoritative non-vendor view of maturity.",
+              "topics": [
+                "quantum"
+              ]
             }
           ]
         }
       ],
       "conclusion": "Low criticality: classical AI is the proven, practical choice. Medium criticality: classical AI is the proven, practical choice. High criticality: classical AI is the proven, practical choice. Quantum computing is still experimental: it has not been shown to replace LLMs or conventional business automation, and demonstrated advantages so far are narrow laboratory benchmarks. Treat any future benefit as a possibility that depends on error-corrected hardware, not as a current capability.",
       "model": "gemini-3.5-flash-lite",
-      "generated_at": "2026-12-01T08:57:13+00:00"
+      "generated_at": "2026-12-01T16:32:23+00:00"
     }
   ]
 }

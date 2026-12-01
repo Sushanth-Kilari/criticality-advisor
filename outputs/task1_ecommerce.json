@@ -2,9 +2,9 @@
   "meta": {
     "task": 1,
     "heading": "Medium-criticality automation (e-commerce)",
-    "generated_at": "2026-12-01T08:57:07+00:00",
+    "generated_at": "2026-12-01T16:32:13+00:00",
     "model": "gemini-3.5-flash-lite",
-    "prompt_version": "2026-11-29.2",
+    "prompt_version": "2026-12-01.2",
     "app_version": "1.0.0",
     "gateway": "GeminiGateway",
     "synthetic_data_only": true,
@@ -62,80 +62,80 @@
       },
       "assessment": {
         "feasibility": "feasible_with_human_oversight",
-        "feasibility_summary": "Issuing a high-value $1,200 refund is a consequential financial and account change task with medium criticality under our e-commerce framework. While an LLM can analyze the customer's dispute, draft correspondence, and assemble transaction details, it cannot autonomously execute payments, refunds, or account modifications.",
+        "feasibility_summary": "Issuing a high-value $1,200 refund is a consequential financial transaction carrying significant risk of loss or abuse. The LLM can assist by analyzing customer communications, examining order history, and drafting a structured refund proposal, but deterministic authorization and explicit human confirmation must govern the final execution to prevent errors, fraud, or policy violations.",
         "advantages": [
           {
-            "point": "Faster dispute triage",
-            "explanation": "An LLM assistant can rapidly parse customer messages, order histories, and tracking logs to structure a refund case summary.",
+            "point": "Accelerated case review",
+            "explanation": "The assistant can rapidly synthesize customer dispute histories and messages to summarize relevant order details for human agents.",
             "source_ids": [
               "brynjolfsson-2025"
             ]
           },
           {
-            "point": "Drafting customer replies",
-            "explanation": "The model drafts clear, empathetic responses explaining the refund review status, saving support staff considerable manual typing.",
-            "source_ids": [
-              "brynjolfsson-2025"
-            ]
-          },
-          {
-            "point": "Consistency with policy text",
-            "explanation": "It helps agents quickly locate relevant return and refund policies within internal knowledge bases to ensure consistent application.",
+            "point": "Structured refund drafting",
+            "explanation": "The model can generate standardized refund proposal records containing order numbers and amounts for review by finance approvers.",
             "source_ids": []
           },
           {
-            "point": "Reduced agent cognitive load",
-            "explanation": "By collating disparate data sources into a single view, the AI lowers the mental friction of routine support tasks.",
+            "point": "Consistent policy referencing",
+            "explanation": "It helps staff quickly locate correct return and warranty guidelines across complex internal knowledge bases.",
+            "source_ids": []
+          },
+          {
+            "point": "Reduced handling time",
+            "explanation": "Assisting human agents with routine lookup tasks improves overall productivity and lowers support queue backlogs.",
             "source_ids": [
               "brynjolfsson-2025"
             ]
           },
           {
-            "point": "Structured proposal formatting",
-            "explanation": "The LLM outputs structured JSON refund proposals that deterministic backend systems can easily ingest for human verification.",
+            "point": "Clear audit trails",
+            "explanation": "Automated logging of LLM proposals ensures compliance officers can inspect the rationale behind any suggested transaction.",
             "source_ids": []
           }
         ],
         "disadvantages": [
           {
-            "point": "Hallucinated policy advice",
-            "explanation": "Models can misstate refund rules or guarantee outcomes not permitted by company policy, creating potential liability.",
-            "source_ids": [
-              "moffatt-air-canada-2024"
-            ]
+            "point": "Hallucination risks",
+            "explanation": "The model might invent policy terms or miscalculate totals if fed ambiguous transaction logs.",
+            "source_ids": []
           },
           {
             "point": "Vulnerability to prompt injection",
-            "explanation": "Malicious text embedded in customer support tickets can hijack the model's instructions and manipulate workflow states.",
+            "explanation": "Malicious instructions hidden inside customer support tickets could trick the system into recommending unauthorized payouts.",
             "source_ids": [
               "greshake-2023",
               "owasp-llm-2026"
             ]
           },
           {
-            "point": "No autonomous execution",
-            "explanation": "The model cannot independently trigger money movement, requiring strict human-in-the-loop controls for every financial action.",
-            "source_ids": []
-          },
-          {
-            "point": "Data privacy exposure",
-            "explanation": "Processing sensitive customer information risks accidental data disclosure if prompts or logs are improperly secured.",
+            "point": "Misleading advice liability",
+            "explanation": "Providing incorrect refund guidance directly to users without oversight can trigger legal and customer trust liabilities.",
             "source_ids": [
-              "owasp-llm-2026"
+              "moffatt-air-canada-2024"
             ]
           },
           {
-            "point": "Automation bias risks",
-            "explanation": "Human reviewers may rubber-stamp AI-generated refund recommendations without properly verifying underlying evidence.",
-            "source_ids": []
+            "point": "Over-reliance on automation",
+            "explanation": "Human reviewers might experience automation bias, approving incorrect large refunds without proper scrutiny.",
+            "source_ids": [
+              "eu-ai-act-2024"
+            ]
+          },
+          {
+            "point": "Integration complexity",
+            "explanation": "Requires robust middleware to ensure the model never possesses direct payment gateway execution privileges.",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
           }
         ],
         "risks": [
           {
             "id": "R1",
-            "title": "Unauthorized Financial Disbursement",
-            "description": "An LLM could erroneously trigger or bypass controls to issue a high-value $1,200 refund without proper management authorization.",
-            "likelihood": "medium",
+            "title": "Unauthorized high-value refund execution",
+            "description": "An autonomous agent or compromised system could disburse $1,200 without proper human authorization.",
+            "likelihood": "low",
             "impact": "high",
             "source_ids": [
               "owasp-llm-2026"
@@ -143,10 +143,10 @@
           },
           {
             "id": "R2",
-            "title": "Indirect Prompt Injection via Dispute Tickets",
-            "description": "A malicious customer embeds instructions in a dispute message that trick the model into recommending an unearned refund.",
+            "title": "Indirect prompt injection via support messages",
+            "description": "An attacker embeds malicious payout instructions inside a customer dispute email to hijack the proposal generation.",
             "likelihood": "medium",
-            "impact": "medium",
+            "impact": "high",
             "source_ids": [
               "greshake-2023",
               "owasp-llm-2026"
@@ -154,18 +154,16 @@
           },
           {
             "id": "R3",
-            "title": "Negligent Misrepresentation of Policy",
-            "description": "The assistant provides incorrect refund terms to the customer, leading to disputes, complaints, or legal liability.",
+            "title": "Hallucinated transaction justifications",
+            "description": "The LLM incorrectly fabricates order validity or policy exceptions to support an unjustified refund.",
             "likelihood": "medium",
             "impact": "medium",
-            "source_ids": [
-              "moffatt-air-canada-2024"
-            ]
+            "source_ids": []
           },
           {
             "id": "R4",
-            "title": "Sensitive Customer Data Disclosure",
-            "description": "Customer personal data or payment details might be exposed through improper logging or insecure model contexts.",
+            "title": "Sensitive financial data disclosure",
+            "description": "Unintentionally exposing customer payment cards or personal data during context retrieval.",
             "likelihood": "low",
             "impact": "medium",
             "source_ids": [
@@ -178,7 +176,7 @@
             "risk_ids": [
               "R1"
             ],
-            "measure": "Enforce strict least-privilege tool access where the model can only generate refund proposals, and mandate deterministic backend code authorization plus human confirmation.",
+            "measure": "Enforce strict separation where the LLM only generates proposals and deterministic code requires human sign-off before payout.",
             "control_type": "preventive",
             "enforced_by": "code"
           },
@@ -186,7 +184,7 @@
             "risk_ids": [
               "R2"
             ],
-            "measure": "Validate all retrieved ticket text against strict JSON schemas and isolate untrusted user data from system instructions.",
+            "measure": "Isolate untrusted customer inputs using strict schema validation and structural prompt wrappers.",
             "control_type": "preventive",
             "enforced_by": "code"
           },
@@ -194,39 +192,39 @@
             "risk_ids": [
               "R3"
             ],
-            "measure": "Require human support lead review and sign-off on all policy-sensitive communications and refund determinations before sending.",
-            "control_type": "preventive",
+            "measure": "Require human finance approvers to verify order details against enterprise database records before execution.",
+            "control_type": "detective",
             "enforced_by": "process"
           },
           {
             "risk_ids": [
               "R4"
             ],
-            "measure": "Scrub and mask personally identifiable information and financial account strings from prompts sent to third-party model APIs.",
+            "measure": "Redact sensitive financial data from prompts passed to external model endpoints.",
             "control_type": "preventive",
             "enforced_by": "code"
           }
         ],
         "human_oversight": [
           {
-            "action": "Refund Execution",
+            "action": "High-value refund execution ($1,200)",
             "requirement": "human_approval",
-            "rationale": "High-value financial disbursements ($1,200) require mandatory human sign-off by a finance approver and support lead to prevent unauthorized losses."
+            "rationale": "Consequential financial transactions require dual-role or designated human sign-off to prevent severe monetary loss."
           },
           {
-            "action": "Payment Processing",
+            "action": "Payment gateway processing",
             "requirement": "human_approval",
-            "rationale": "All payment adjustments and ledger updates must be authorized by deterministic code and confirmed by an authorized human staff member."
+            "rationale": "The model is strictly prohibited from executing payments directly; deterministic systems require human confirmation."
           },
           {
-            "action": "Account Changes",
+            "action": "Customer account data changes",
             "requirement": "human_approval",
-            "rationale": "Modifying customer account statuses or credit balances carries financial and security impact, requiring verified human oversight."
+            "rationale": "Modifying sensitive account states or crediting large balances requires verified authorization to prevent fraud."
           }
         ],
         "recommended_automation_level": "human_approval",
         "autonomous_execution_recommended": false,
-        "recommendation": "Deploy the LLM strictly as an assistive tool to draft refund summaries and propose transaction actions. All $1,200 refund executions must remain subject to deterministic backend validation and mandatory approval from support leads and finance approvers. Autonomous execution is strictly prohibited.",
+        "recommendation": "Adopt the system strictly as a decision-support and proposal tool. The AI may analyze dispute records and draft refund details, but executing a $1,200 refund must remain behind a deterministic code gate requiring explicit human confirmation from authorized personnel.",
         "conflicts_or_uncertainties": []
       },
       "final_automation_level": "human_approval",
@@ -300,10 +298,27 @@
           "topics": [
             "ecommerce"
           ]
+        },
+        {
+          "id": "eu-ai-act-2024",
+          "title": "Regulation (EU) 2024/1689 (AI Act): regulatory framework, Article 6 classification and application timeline",
+          "authors": "European Union / European Commission",
+          "venue": "Regulation (EU) 2024/1689; Commission AI Act page (last updated 27 November 2026); AI Act Service Desk (consolidated text)",
+          "date": "2026-11-27",
+          "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+          "doi": null,
+          "kind": "law_or_regulation",
+          "key_finding": "Dates (Commission page): in force 1 August 2024, applicable 2 August 2026 with exceptions; prohibited practices and AI literacy since 2 February 2025; general-purpose AI model obligations since 2 August 2025; high-risk systems in the Annex III areas from 2 December 2027; high-risk AI embedded in products regulated under Annex I from 2 August 2028. The AI Omnibus (proposed 19 November 2025, political agreement 7 May 2026) entered into force on 27 July 2026 and set the Annex III and Annex I dates. Classification (Article 6, consolidated text): under Article 6(1) an AI system is high-risk only where BOTH (a) it is a safety component of, or itself is, a product covered by the Annex I harmonisation legislation AND (b) that product must undergo third-party conformity assessment under that legislation. Article 6(1a) to 6(1c), added by the Omnibus, say systems used solely for non-safety aspects such as user assistance, efficiency, automation, convenience or quality control are not safety components unless their failure would endanger health and safety. Annex I Section A lists the Medical Devices Regulation (EU) 2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746. Under Article 6(2) the Annex III systems are also high-risk, but Article 6(3) lets an Annex III system escape that where it poses no significant risk of harm and meets a listed condition (a narrow procedural task, improving a completed human activity, detecting decision patterns without replacing human assessment, or a preparatory task), except that profiling of natural persons is always high-risk; Article 6(4) requires the provider to document that assessment. Article 14 requires high-risk systems to be designed so people can effectively oversee them and stay aware of automation bias. So not every medical AI application is high-risk.",
+          "limitations": "Article 6, Annex I, Article 14 and the timeline were read on the AI Act Service Desk (the Commission's official site, showing the consolidated text with the Omnibus amendments marked) and the dates were re-checked on the Commission page. The EUR-Lex consolidated page returned an empty response, so the Official Journal text of the Omnibus was not opened, and Annex III's full list was not reproduced here. Whether a given medical AI is high-risk depends on its intended purpose, its device classification and whether third-party conformity assessment is required; administrative tools usually are not. General-purpose-AI obligations fall mainly on model providers, not on an application built on their model. Not legal advice.",
+          "relevance": "Regulatory expectation of effective human oversight, and why medical AI is not classified automatically as high-risk.",
+          "topics": [
+            "medical",
+            "ecommerce"
+          ]
         }
       ],
       "model": "gemini-3.5-flash-lite",
-      "generated_at": "2026-12-01T08:57:07+00:00"
+      "generated_at": "2026-12-01T16:32:13+00:00"
     }
   ]
 }
