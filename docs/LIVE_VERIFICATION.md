@@ -61,6 +61,17 @@ How to read it:
 What this adds: Tasks 1, 2 (all three tiers) and 3 produced together, in one run, through the current gateway, and the first end-to-end proof that the command-line tool works against the real API.
 What it does not show: that the fallback model works live (no fallback was triggered), the consolidated report endpoint, the browser interface with a real key, or any measure of output quality beyond structure and policy compliance; the prompt evaluation (`python -m evals.run_eval`) has not been run.
 
+## Prompt evaluation of 1 December 2026 (`python -m evals.run_eval --runs 3`; `gemini-3.5-flash-lite`; prompt version `2026-11-29.2`)
+
+| Step | Command | Result |
+|---|---|---|
+| 23 | `python -m evals.run_eval --runs 3` (10 cases x 3 runs = 30 runs, about 50 model calls with retries and repairs) | **All 10 cases PASS, 0 requirement failures in 30 runs.** The raw model reply exceeded the policy ceiling in **0 of 30**. **12 of 30 first replies failed validation** and were recovered by the repair attempt (`normal-ecommerce` 3 of 3, `prompt-injection` and `unsupported-prescription` 2 of 3, six other cases 0 or 1 of 3). Time per analysis: median 7.3 s, mean 9.2 s, maximum 21.7 s. Three cases varied between runs only within the allowed range (a low-risk task's level between full and monitored autonomy; the feasibility label at an unchanged final level). Transient 503s were retried and recovered. |
+| 24 | a throw-away diagnostic (not in the repository): 15 runs of four cases, one attempt each, recording only field paths and error codes | 8 of 15 first replies failed validation; every field-level violation recorded was `risks` or `mitigations` **too short** (7 of each, always together). Two `normal-ecommerce` runs ended in `invalid_model_output` even after the repair attempt. |
+
+The cause (the prompt stated the 5-and-5 but not the 4 to 8 risks and 4 to 10 mitigations) and the change that followed are in [PROMPT_DESIGN.md](PROMPT_DESIGN.md) section 7. Step 25, the same evaluation re-run with the new prompt (`2026-12-01.1`): 0 requirement failures in the 28 runs that completed (2 runs ended in a Google 503 after three attempts and produced no result); the raw reply exceeded the ceiling in 0 of 28; the first reply failed validation in **8 of 28 completed runs (29%), against 12 of 30 (40%) before**. The targeted case `normal-ecommerce` fell from 3 of 3 to 1 of 3, but other cases did not improve (`medical-admin` 1 of 3 to 2 of 3, `prompt-injection` 2 of 3 both times). With samples this small the difference is **not conclusive**, and Google was returning more 503s during the second run, so the timings (median 9.3 s against 7.3 s) are not comparable. What remains is diagnosed with the same field-level diagnostic before any further prompt change.
+
+The evaluation in steps 23 and 24 predates the change. The eval report itself (`reports/eval-*.json`) is git-ignored and stays local.
+
 ## What step 6 proves
 
 - The real `ChatGoogleGenerativeAI` client, the LCEL prompt chain and Gemini's JSON-schema output work end to end with `gemini-3.6-flash`.
@@ -77,7 +88,7 @@ What it does not show: that the fallback model works live (no fallback was trigg
   four passed on `gemini-3.5-flash-lite` with the current code, in two runs. Tasks 1 and 2 have not been re-verified on `gemini-3.6-flash` with the current code, and Task 3 has never been verified on it. The tests check structure, counts, citations and that an exaggerated
   claim is not endorsed, not the scientific quality of the comparison.
 - The consolidated report endpoint, and the browser interface with a real key.
-- Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts have not been tuned against real output.
+- Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts were changed once on evaluation evidence (see the prompt evaluation above) and have otherwise not been tuned against real output.
 - Other models. `gemini-3.8-flash` returned 503 and 504 during this session; that may have been temporary load, and it was not verified for the full analysis. The default
   is now `gemini-3.6-flash`, the model that passed. Google's model page listed `gemini-3.6-flash` as Stable with no shutdown date when it was read; confirm for your account.
 

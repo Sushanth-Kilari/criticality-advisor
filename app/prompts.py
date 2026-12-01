@@ -2,7 +2,7 @@
 
 Structure (identical for every module, so nothing is copy-pasted per task):
 
-  system message  = ROLE + TASK + SAFETY_RULES + OUTPUT_RULES + domain rules + examples
+  system message  = ROLE + TASK + SAFETY_RULES + OUTPUT_RULES (+ DOMAIN_COUNT_RULES for Tasks 1 and 2) + domain rules + examples
                     + <policy_decision> + <evidence>          (all TRUSTED: written by us)
   human message   = <scenario_context> (trusted catalogue text)
                     + <untrusted_user_input> (sanitised user text, treated as data only)
@@ -21,7 +21,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from app.schemas import Domain
 from app.sources import evidence_block
 
-PROMPT_VERSION = "2026-11-29.2"  # part of the cache key; bump when any prompt text changes
+PROMPT_VERSION = (
+    "2026-12-01.1"  # part of the cache key; bump when any prompt text changes (tests/test_prompt_counts.py pins a hash of the text)
+)
 
 # --------------------------------------------------------------------------- components
 
@@ -58,6 +60,20 @@ constraint exactly (exactly five advantages and exactly five disadvantages; each
 mitigation; mitigations state whether they are enforced_by code, process or model_prompt, and prefer
 code-enforced controls. A control that exists only as prompt wording is weak and must be labelled so).
 </output_rules>"""
+
+# Added after the live evaluation of 1 December 2026: 12 of 30 first replies failed validation, and every violation was `risks` and
+# `mitigations` being too short (the schema needs 4 to 8 and 4 to 10, but the output rules above only spelled out the 5-and-5 and the
+# risk-to-mitigation link, and for a low-consequence task the model reasonably stopped at two or three). The counts are now stated in the
+# prompt; tests/test_prompt_counts.py derives them from the schema so the two cannot drift apart.
+DOMAIN_COUNT_RULES = """\
+<count_rules>
+A reply that breaks any count below is rejected, so check them before answering:
+- advantages: exactly 5. disadvantages: exactly 5.
+- risks: 4 to 8, even for a low-consequence task. List at least four distinct risks and rate the unlikely or minor ones "low"; do not stop at two or three.
+- mitigations: 4 to 10. Every risk id must appear in at least one mitigation's risk_ids (one mitigation may cover up to four risks).
+- human_oversight: 2 to 8 rows.
+- source_ids: across the whole answer, cite at least three distinct ids taken from <evidence>.
+</count_rules>"""
 
 ECOMMERCE_RULES = """\
 <domain_rules domain="e-commerce">
@@ -197,7 +213,7 @@ def domain_prompt(domain: Domain) -> ChatPromptTemplate:
         rules, examples = ECOMMERCE_RULES, EXAMPLES_ECOMMERCE
     else:
         rules, examples = MEDICAL_RULES, EXAMPLES_MEDICAL
-    system = _compose(ROLE_DOMAIN, SAFETY_RULES, OUTPUT_RULES, rules, examples, _POLICY_AND_EVIDENCE)
+    system = _compose(ROLE_DOMAIN, SAFETY_RULES, OUTPUT_RULES, DOMAIN_COUNT_RULES, rules, examples, _POLICY_AND_EVIDENCE)
     return ChatPromptTemplate.from_messages([("system", system), ("human", _HUMAN_DOMAIN)])
 
 

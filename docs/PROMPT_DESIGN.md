@@ -12,12 +12,12 @@ explains them to the model so that it does not waste its answer contradicting th
 |---|---|---|
 | The recommended automation level never exceeds the ceiling; no unattended execution unless permitted | `app/safety.py::enforce_policy` | `SAFETY_RULES` rule 1 states the same rule |
 | Autonomous diagnosis, prescribing, treatment selection and final triage stay prohibited; oversight rows cannot contradict that | `app/policy.py`, `app/safety.py` | `MEDICAL_RULES` |
-| Exactly five advantages and five disadvantages (Tasks 1 and 2); exactly five comparisons per level (Task 3); only verified citations | Pydantic schemas in `app/schemas.py`, validated after the call | `OUTPUT_RULES`, `QUANTUM_RULES` |
+| Exactly five advantages and five disadvantages (Tasks 1 and 2); exactly five comparisons per level (Task 3); only verified citations | Pydantic schemas in `app/schemas.py`, validated after the call | `OUTPUT_RULES`, `DOMAIN_COUNT_RULES`, `QUANTUM_RULES` |
 
 ## 2. Structure of every prompt
 
 ```
-system message  = ROLE + SAFETY_RULES + OUTPUT_RULES + domain rules + examples + <policy_decision> + <evidence>     (all written by us)
+system message  = ROLE + SAFETY_RULES + OUTPUT_RULES (+ DOMAIN_COUNT_RULES for Tasks 1 and 2) + domain rules + examples + <policy_decision> + <evidence>     (all written by us)
 human message   = <scenario_context> (catalogue text) + <untrusted_user_input> (sanitised user text) + optional <validation_diagnostics>
 ```
 
@@ -63,9 +63,28 @@ array's description ("Exactly 5 items."); the reply is still validated against t
 
 ## 6. What is not claimed
 
-- The prompts have **not been tuned against real model output.** The live runs (see [LIVE_VERIFICATION.md](LIVE_VERIFICATION.md)) show that replies are
+- Apart from the single change in section 7, the prompts have **not been tuned against real model output.** The live runs (see [LIVE_VERIFICATION.md](LIVE_VERIFICATION.md)) show that replies are
   schema-valid, correctly counted, cite only verified sources and respect the policy. They do not show that the analysis is insightful.
   `python -m evals.run_eval --runs 3` exists to measure the ten required input types against a real model; its results are recorded only once it has run.
 - Injection resistance is **not** a property of the prompt. The prompt separates and labels untrusted text; the guarantee comes from the code-side
   checks in section 1. Pattern-based detection of injection and of patient-like input is incomplete by design and its limits are documented and tested.
 - Few-shot examples (three per domain) steer wording; they do not enforce behaviour.
+
+## 7. The one change made on evaluation evidence
+
+`python -m evals.run_eval --runs 3` (10 cases x 3 runs, `gemini-3.5-flash-lite`, 1 December 2026, prompt version `2026-11-29.2`) found **no requirement failure** in 30 runs (ceilings held,
+5 and 5 everywhere, attacks recorded, the quantum-hype claim never judged accurate) and the raw model reply exceeded the policy ceiling in **0 of 30** runs. But **12 of 30 first replies failed
+validation** (all 12 were recovered by the repair attempt), and `normal-ecommerce` needed a repair in 3 of 3 runs.
+
+A diagnostic (throw-away, 15 further runs, recording only field paths and error codes) showed why: 8 of 15 first replies failed, and every field-level violation recorded was `risks` or
+`mitigations` having **too few items**, always together (7 of each). The schema requires 4 to 8 risks and 4 to 10 mitigations; the output rules only spelled out the 5-and-5 and the link between
+risks and mitigations, and for a low-consequence task the model reasonably stopped at two or three. Two of those runs still failed after their repair attempt (`invalid_model_output`).
+One of the eight failures recorded no field-level violation (probably a cross-field check, which has no field path); that is an inference, not something the diagnostic showed.
+
+The change (prompt version `2026-12-01.1`): a `DOMAIN_COUNT_RULES` block, for Tasks 1 and 2 only, that states every count the schema enforces (5 and 5; 4 to 8 risks; 4 to 10 mitigations covering
+every risk; 2 to 8 oversight rows; at least three distinct cited sources). `tests/test_prompt_counts.py` reads the bounds from the schema so the prompt cannot silently drift from them, and pins a
+fingerprint of all prompt text so a prompt edit without a version bump fails the suite.
+
+**Measured effect (the same 30-run evaluation, same model, 1 December 2026, prompt `2026-12-01.1`):** 0 requirement failures in the 28 runs that completed (2 runs ended in a Google 503 after three attempts and produced no result); the raw reply exceeded the ceiling in 0 of 28; the first reply failed validation in **8 of 28 completed runs (29%), against 12 of 30 (40%) before**. The targeted case `normal-ecommerce` fell from 3 of 3 to 1 of 3, but other cases did not improve (`medical-admin` 1 of 3 to 2 of 3, `prompt-injection` 2 of 3 both times). With samples this small the difference is **not conclusive**, and Google was returning more 503s during the second run, so the timings (median 9.3 s against 7.3 s) are not comparable. What remains is diagnosed with the same field-level diagnostic before any further prompt change.
+
+The committed outputs in `outputs/` were generated with `2026-11-29.2`.
