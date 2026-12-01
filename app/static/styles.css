@@ -92,7 +92,8 @@ button.cite { font: inherit; font-size: .72rem; font-weight: 600; padding: 0 7px
 
 ol.pc { margin: 0; padding-left: 1.25rem; } ol.pc li { margin-bottom: 10px; } ol.pc li b { display: block; }
 .tablewrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .88rem; } th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+th { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+td:first-child { min-width: 3.2ch; } /* a risk id such as R1 must not be split over two lines (seen in a real screenshot) */
 .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 6px 0 12px; }
 .seg button { font: inherit; border: 0; padding: 8px 14px; background: var(--surface); color: var(--text); cursor: pointer; } .seg button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); font-weight: 700; }
 .cmp { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: var(--surface); } .cmp > summary { padding: 10px 12px; margin: 0; list-style-position: inside; }

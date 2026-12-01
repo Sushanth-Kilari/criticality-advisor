@@ -82,6 +82,18 @@ Step 26, the diagnostic repeated against `2026-12-01.1`: `risks` too short, 7 vi
 
 The evaluation in steps 23 and 24 predates the first change. The eval report itself (`reports/eval-*.json`) is git-ignored and stays local.
 
+## Run of 1 December 2026: the web interface and the consolidated report (`gemini-3.5-flash-lite`; prompt `2026-12-01.2`)
+
+| Step | What was done | Result |
+|---|---|---|
+| 31 | `uvicorn app.main:app` with `GEMINI_MODEL=gemini-3.5-flash-lite`; the owner used the page: Task 1, "Capture a payment", then Analyse with Gemini | `POST /api/assess/ecommerce` **200 in 13.1 s**; one reply failed validation and was repaired once; criticality high, final level assistive, not overridden. The first request through the web interface to the real gateway. |
+| 32 | The Report page driven in the in-app browser: the 1,200 USD refund and the medical-record summarisation, then Generate consolidated report | **First attempt: a PARTIAL report.** The quantum section failed with `gemini_unavailable` (Google 503, retries exhausted). The page showed the "Partial report" banner naming the section and saying nothing was invented, rendered Task 1 and Task 2 in full, showed Task 3 as **NOT GENERATED** (`gemini_unavailable`, "retry is likely to work"), kept the references and limitations, and logged no console errors. **A single retry gave a complete report** (5 and 5 for both analyses, 15 quantum comparisons). The two sections that had succeeded were cached, so the retry only needed to recompute Task 3; that last point is inferred from the cache design and the timing, not from a log. |
+| 33 | The same report requested again through the API; then the screenshot script in Gemini mode | `POST /api/report` **200 in 150 ms**, status `complete`, served entirely from the cache (no new model call). The screenshots in `docs/screenshots` (04 and 05) were captured from that cache, minutes after the live run; the report is committed as `docs/sample-consolidated-report.md`. |
+
+**Two front-end defects were found by looking at the screenshots of a real complete report**, neither of which any test had caught: a stray literal "null" above the download buttons (a `null` passed to `Node.replaceChildren`, which writes the text), and literal asterisks around "*Evidence layer*" (the page's Markdown renderer had no single-asterisk italics); a risk-id column and a table header that wrapped ("R / 1", "LIKELIHOO / D") were fixed in the same pass. The browser test for the report now asserts all of this and fails on the old JavaScript.
+
+Not exercised live in this session: the Task 2 and Task 3 pages and the fact-checker (their analyses ran through the report and the command line, not through those pages), the access-token flow, the file downloads, the fallback model, and a full `pytest -m live` run.
+
 ## What step 6 proves
 
 - The real `ChatGoogleGenerativeAI` client, the LCEL prompt chain and Gemini's JSON-schema output work end to end with `gemini-3.6-flash`.
@@ -97,7 +109,7 @@ The evaluation in steps 23 and 24 predates the first change. The eval report its
 - **Models differ between the runs.** On 29 November Tasks 1 and 2 passed on `gemini-3.6-flash` (older gateway code) and Task 3 on `gemini-3.5-flash-lite`. On 30 November all
   four passed on `gemini-3.5-flash-lite` with the current code, in two runs. Tasks 1 and 2 have not been re-verified on `gemini-3.6-flash` with the current code, and Task 3 has never been verified on it. The tests check structure, counts, citations and that an exaggerated
   claim is not endorsed, not the scientific quality of the comparison.
-- The consolidated report endpoint, and the browser interface with a real key.
+- *(Updated 1 December 2026.)* The consolidated report endpoint and the Task 1 and Report pages of the interface have since run live (see the section on the web interface below); the other pages and the access-token flow have not.
 - Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts were changed once on evaluation evidence (see the prompt evaluation above) and have otherwise not been tuned against real output.
 - Other models. `gemini-3.8-flash` returned 503 and 504 during this session; that may have been temporary load, and it was not verified for the full analysis. The default
   is now `gemini-3.6-flash`, the model that passed. Google's model page listed `gemini-3.6-flash` as Stable with no shutdown date when it was read; confirm for your account.
@@ -107,7 +119,7 @@ The evaluation in steps 23 and 24 predates the first change. The eval report its
 On 30 November 2026 the gateway and service were changed: a cap on concurrent Gemini calls, a hard timeout and a per-analysis deadline, a token-usage callback, a different error mapping (HTTP 400 is now `upstream_rejected_request`), a budget on the total number of calls, fail-closed free-text classification, an optional access token, per-level and cancellation-safe caching, and partial reports. They are covered by deterministic tests (`tests/test_resilience_matrix.py`, `tests/test_concurrency_limit.py`, `tests/test_cache_behaviour.py`, `tests/test_observability.py`) and by the real-client-against-local-server suite.
 
 - **Exercised live on 30 November (steps 13 to 20):** the gateway's slot, call budget, hard timeout and usage callback on every call; retry with backoff and the safe-error mapping on real 503 responses; the validation-then-repair path once; the unchanged prompts and schema.
-- **Not exercised live:** the consolidated report and its partial-report handling, the browser interface, the access token, cache de-duplication under real concurrent traffic, and the token counts in `/api/metrics`.
+- **Not exercised live (as of the 30 November runs):** the consolidated report and its partial-report handling, the browser interface, the access token, cache de-duplication under real concurrent traffic, and the token counts in `/api/metrics`. The report and two pages of the interface were exercised on 1 December (next section); the others still were not.
 
 ## Reproduce
 

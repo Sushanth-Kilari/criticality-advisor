@@ -106,6 +106,25 @@ def test_task_3_has_five_comparisons_for_each_of_the_three_levels_and_never_clai
     assert "experimental" in quantum.conclusion.lower()
 
 
+def test_the_sample_consolidated_report_is_a_complete_real_report_and_agrees_with_the_task_outputs():
+    """docs/sample-consolidated-report.md is the Report page's own Markdown from a real run (first attempt partial, retry complete)."""
+    report = (OUT.parent / "docs" / "sample-consolidated-report.md").read_text(encoding="utf-8")
+    assert report.startswith("# Criticality-Aware AI Automation Advisor: consolidated report")
+    assert "PARTIAL REPORT" not in report and "NOT GENERATED" not in report, "a partial report must never be committed as the sample"
+    for heading in (
+        "## Task 1:",
+        "## Task 2:",
+        "## Task 3:",
+        "## References (verified registry)",
+        "## Evidence limitations and assumptions",
+    ):
+        assert heading in report, heading
+    assert report.count("#### Five advantages") == 2 and report.count("#### Five disadvantages") == 2
+    assert report.count("- Future outlook") == 15, "five comparisons for each of the three levels"
+    assert f"model `{_json('task1_ecommerce')['meta']['model']}`" in report
+    assert not KEY_SHAPE.search(report)
+
+
 def test_the_readme_links_each_output_and_states_that_they_come_from_one_real_run():
     readme = " ".join((Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8").split())
     for stem in FILES:

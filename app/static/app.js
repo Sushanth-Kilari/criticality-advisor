@@ -338,7 +338,7 @@ function buildEnginePanel(root) {
 // ------------------------------------------------------------------ Report (+ small safe Markdown renderer)
 function inline(text) {
   const out = [];
-  const re = /\\([\\`*_{}\[\]()#+\-.!|<>])|\*\*(.+?)\*\*|(?<![A-Za-z0-9])_(?!\s)(.+?)(?<!\s)_(?![A-Za-z0-9])|`([^`]+)`|<(https:\/\/[^>\s]+)>/g;
+  const re = /\\([\\`*_{}\[\]()#+\-.!|<>])|\*\*(.+?)\*\*|(?<![A-Za-z0-9])_(?!\s)(.+?)(?<!\s)_(?![A-Za-z0-9])|`([^`]+)`|<(https:\/\/[^>\s]+)>|\*(?![*\s])(.+?)(?<![\s*])\*(?!\*)/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
@@ -346,7 +346,8 @@ function inline(text) {
     else if (m[2] !== undefined) out.push(h("strong", {}, inline(m[2])));
     else if (m[3] !== undefined) out.push(h("em", {}, inline(m[3])));
     else if (m[4] !== undefined) out.push(h("code", {}, m[4]));
-    else out.push(h("a", { href: m[5], rel: "noopener noreferrer", target: "_blank" }, m[5]));
+    else if (m[5] !== undefined) out.push(h("a", { href: m[5], rel: "noopener noreferrer", target: "_blank" }, m[5]));
+    else out.push(h("em", {}, inline(m[6])));  // *italic*: the report's "How to read" note uses it (it showed as literal asterisks)
     last = re.lastIndex;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -397,14 +398,16 @@ function buildReportPanel(root) {
     try {
       const rep = await api("/api/report", { ecommerce: { scenario_id: eSel.value }, medical: { scenario_id: mSel.value } });
       const failed = rep.failed_sections || [];
-      out.replaceChildren(
+      out.replaceChildren(...[
+        // Node.replaceChildren writes the TEXT "null" for a null argument (found in a real complete report: a stray "null" above the buttons), so the
+        // absent banner is filtered out instead of being passed in.
         rep.status === "partial" ? h("div", { class: "notice warn", role: "alert" }, h("b", {}, "Partial report. "),
           `${failed.map((f) => `${label(f.section)} (${f.message}${f.retryable ? " Retrying may work." : ""})`).join(" ")} The sections shown are complete and validated; nothing was invented for the missing ones.`) : null,
         h("div", { class: "row" },
           h("button", { class: "btn secondary", type: "button", onclick: () => download("criticality-advisor-report.md", rep.markdown, "text/markdown") }, "Download Markdown"),
           h("button", { class: "btn secondary", type: "button", onclick: () => download("criticality-advisor-report.json", JSON.stringify(rep, null, 2), "application/json") }, "Download JSON"),
           h("button", { class: "btn secondary", type: "button", onclick: () => window.print() }, "Print / save as PDF")),
-        h("div", { class: "card" }, renderMarkdown(rep.markdown)));
+        h("div", { class: "card" }, renderMarkdown(rep.markdown))].filter(Boolean));
     } catch (e) { out.replaceChildren(errorBox(e.message)); } finally { busy(btn, false); }
   });
   put(root, h("h2", {}, "Consolidated report"),

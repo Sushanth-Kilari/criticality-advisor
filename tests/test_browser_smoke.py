@@ -250,6 +250,13 @@ def test_report_is_generated_rendered_and_downloadable(page, base_url):
     panel.get_by_role("heading", name="Task 3: Classical AI vs quantum computing").wait_for(timeout=WAIT)
     text = panel.inner_text()
     assert "Evidence layer" in text and "References (verified registry)" in text
+    # Found by looking at a real complete report: a stray "null" line above the buttons (Node.replaceChildren writes the text for a null
+    # argument) and literal asterisks around "*Evidence layer*" (the page's Markdown renderer had no single-asterisk italics).
+    assert "null" not in [line.strip() for line in text.splitlines()], "a stray 'null' is shown on the page"
+    assert "*Evidence layer*" not in text and "*Model analysis*" not in text and "*Recommendation*" not in text, (
+        "literal asterisks in the report"
+    )
+    assert panel.locator(".md blockquote em").count() >= 2, "the 'How to read this report' note renders its italics"
     with page.expect_download() as download:
         panel.get_by_role("button", name="Download Markdown").click()
     assert download.value.suggested_filename.endswith(".md")

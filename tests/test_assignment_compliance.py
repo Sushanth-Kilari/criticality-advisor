@@ -183,3 +183,7 @@ def test_every_screenshot_the_readme_shows_exists_is_a_real_png_and_is_honestly_
         assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 10_000, rel
     flat = " ".join(readme.split())
     assert "without a Gemini key" in flat and "contain no model output" in flat  # no screenshot is passed off as a Gemini response
+    # the reverse: a screenshot that DOES show model output must say so, name the model and say how it was captured (here: from the result cache)
+    live = [rel for rel in images if "gemini" in rel]
+    assert len(live) >= 2, "the real-Gemini screenshots (analysis and consolidated report) are part of the README"
+    assert "with a real Gemini key" in flat and "gemini-3.5-flash-lite" in flat and "served from the application's result cache" in flat

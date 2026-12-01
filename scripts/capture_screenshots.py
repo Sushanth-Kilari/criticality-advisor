@@ -88,6 +88,21 @@ def main() -> None:
             panel.get_by_role("button", name="Analyse with Gemini").click()
             panel.get_by_text("Five advantages").wait_for(timeout=180_000)
             page.screenshot(path=str(out / "04-task1-gemini-analysis.png"), full_page=True)
+
+            # The consolidated report: all three modules in parallel (five Gemini calls). It can take a few minutes, and it can come back
+            # PARTIAL if one section fails; the page says so, and so does this script, so a partial result is never saved as a complete one.
+            page.goto(f"{args.url}/#report")
+            panel = page.locator("#panel-report")
+            panel.get_by_role("button", name="Generate consolidated report").click()
+            panel.get_by_role("button", name="Download Markdown").wait_for(timeout=420_000)
+            partial = panel.get_by_text("Partial report.").count() > 0
+            name = "05-consolidated-report-gemini-PARTIAL.png" if partial else "05-consolidated-report-gemini.png"
+            # A viewport-sized capture of the top of the report: the whole page is tens of thousands of pixels tall (a 20,000-pixel, 2.4 MB image
+            # is unreadable and too heavy for the repository). The banner, the header and the first sections are what a reader needs to see.
+            page.set_viewport_size({"width": 1280, "height": 1700})
+            page.evaluate("document.querySelector('#panel-report').scrollIntoView()")
+            page.screenshot(path=str(out / name), full_page=False)
+            print(f"Consolidated report: {'PARTIAL (see the banner in the screenshot)' if partial else 'complete'} -> {name}")
         browser.close()
 
     print(f"Saved screenshots to {out} (server model: {health.get('model')}, gemini_configured: {health.get('gemini_configured')})")
