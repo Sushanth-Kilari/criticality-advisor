@@ -266,6 +266,11 @@ class _UsageCallback(BaseCallbackHandler):
 
 
 class GeminiGateway:
+    """The only place that talks to Gemini (through LangChain's ChatGoogleGenerativeAI): structured output, bounded concurrency, a call
+    budget, a hard timeout, retries for transient faults only, an optional fallback model, and translation of every failure into a
+    safe AdvisorError.
+    """
+
     def __init__(
         self,
         settings: Settings,
@@ -298,6 +303,7 @@ class GeminiGateway:
 
     @property
     def model_name(self) -> str:
+        """The primary model id (GEMINI_MODEL)."""
         return self._settings.gemini_model
 
     def _secrets(self) -> tuple[str, ...]:
@@ -306,6 +312,7 @@ class GeminiGateway:
 
     @property
     def fallback_model_name(self) -> str | None:
+        """The fallback model id (GEMINI_FALLBACK_MODEL), or None when no fallback is configured."""
         return self._settings.gemini_fallback_model
 
     def _default_factory(self) -> BaseChatModel:
@@ -404,6 +411,10 @@ class GeminiGateway:
         return err
 
     async def ainvoke_structured(self, prompt: ChatPromptTemplate, variables: dict[str, Any], schema: type[T]) -> T:
+        """Run `prompt | model` with Gemini-native JSON-schema output and return the reply validated as `schema`. A transient fault is
+        retried with backoff; if the primary model still fails and a fallback model is configured, one fallback sequence is tried.
+        Raises an AdvisorError, never a raw provider exception. The returned object records which model answered.
+        """
         model_used = self.model_name
         chain = prompt | self._structured_for(schema)  # LCEL: template -> Gemini (schema-constrained)
         try:

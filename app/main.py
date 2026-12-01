@@ -102,6 +102,7 @@ class SecureFastAPI(FastAPI):
         super().__init__(*args, **kwargs)
 
     def build_middleware_stack(self) -> ASGIApp:
+        """Wrap the framework's stack, outermost first: security headers, observability, the body limit, then FastAPI itself."""
         return SecurityHeadersMiddleware(
             ObservabilityMiddleware(BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES), self._metrics_registry)
         )
@@ -152,6 +153,7 @@ class RateLimiter:
 
     @property
     def tracked_clients(self) -> int:
+        """Number of entries currently held (never more than `max_clients`)."""
         return len(self._hits)
 
     def _is_idle(self, q: deque[float], now: float) -> bool:
@@ -178,6 +180,9 @@ class RateLimiter:
         return OVERFLOW_CLIENT
 
     def check(self, client: str, cost: int = 1) -> None:
+        """Count a request of weight `cost` (the number of model calls the route can make) against `client`, or raise RateLimitedError
+        with an exact Retry-After.
+        """
         now = self._clock()
         key = self._slot_for(client_key(client), now)
         q = self._hits.get(key)
@@ -214,6 +219,10 @@ def _configure_logging(settings: Settings) -> None:
 
 
 def create_app(settings: Settings | None = None, gateway: ModelGateway | None = None, registry: Metrics | None = None) -> FastAPI:
+    """Build the FastAPI application: routes, security headers, CORS (only for configured origins), the rate limiters, the optional
+    access token, the error handlers and the static frontend. `gateway` and `registry` can be injected (tests do); otherwise the real
+    Gemini gateway and the process-wide metrics are used.
+    """
     settings = settings or get_settings()
     _configure_logging(settings)
     registry = registry or default_metrics

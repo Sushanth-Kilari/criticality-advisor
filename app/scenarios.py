@@ -15,6 +15,10 @@ from app.schemas import ClinicalTier, Domain, RiskFactors
 
 @dataclass(frozen=True)
 class Scenario:
+    """One synthetic catalogue scenario: its domain, title and description, the risk-factor values the policy engine starts from and, for
+    medical, the clinical tier.
+    """
+
     id: str
     domain: Domain
     title: str
@@ -207,11 +211,13 @@ if len(_BY_ID) != len(SCENARIOS):  # explicit raise: an assert would vanish unde
 
 
 def get_scenario(scenario_id: str, domain: Domain) -> Scenario | None:
+    """The catalogue scenario with this id in this domain, or None."""
     s = _BY_ID.get(scenario_id)
     return s if s is not None and s.domain == domain else None
 
 
 def scenarios_for(domain: Domain) -> list[Scenario]:
+    """Every catalogue scenario of a domain."""
     return [s for s in SCENARIOS if s.domain == domain]
 
 

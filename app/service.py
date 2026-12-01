@@ -72,6 +72,10 @@ def _now() -> str:
 
 @dataclass(frozen=True)
 class ResolvedTask:
+    """A request after validation: the catalogue scenario (if any), the trusted context given to the model, the sanitised untrusted text,
+    the risk factors (never lower than the scenario's floor), the clinical tier, and notes explaining what was changed.
+    """
+
     domain: Domain
     scenario_id: str | None
     title: str
@@ -102,6 +106,10 @@ async def gather_failfast(*awaitables: Awaitable):
 
 
 class AdvisorService:
+    """Orchestrates one analysis: validate and sanitise the input, compute the deterministic policy, call Gemini inside it (one repair
+    attempt, an end-to-end deadline, a result cache), then validate the reply and cap it at the policy ceiling.
+    """
+
     def __init__(self, gateway: ModelGateway, settings: Settings, cache: ResultCache | None = None, metrics: Metrics | None = None) -> None:
         self._gw = gateway
         self._settings = settings
@@ -148,6 +156,10 @@ class AdvisorService:
         return text, notes
 
     def resolve_task(self, domain: Domain, req: DomainRequest) -> ResolvedTask:
+        """Validate a request and turn it into a ResolvedTask. Raises InvalidInputError (unknown scenario, empty task) or
+        PatientDataRejectedError (medical text that looks patient-identifying) before any model call. User text can only raise the
+        risk factors, never lower them.
+        """
         notes: list[str] = []
         scenario = None
         if req.scenario_id:
@@ -185,6 +197,7 @@ class AdvisorService:
         return ResolvedTask(domain, scenario.id if scenario else None, title, context, user_text, factors, tier, notes)
 
     def evaluate_policy(self, domain: Domain, req: DomainRequest) -> tuple[ResolvedTask, PolicyDecision]:
+        """Resolve the request and compute its deterministic policy decision, without calling any model."""
         rt = self.resolve_task(domain, req)
         return rt, policy.evaluate(domain, rt.factors, rt.tier)
 
@@ -224,6 +237,9 @@ class AdvisorService:
         return hashlib.sha256(raw.encode()).hexdigest()
 
     async def assess(self, domain: Domain, req: DomainRequest) -> DomainAssessmentResult:
+        """Task 1 or Task 2: the policy first, then Gemini's analysis inside it, then validation and the ceiling enforced in code.
+        Returns the analysis with the final automation level and the model that answered.
+        """
         with self._timed("task_seconds_assess"):
             return await self._assess(domain, req)
 
@@ -281,12 +297,18 @@ class AdvisorService:
         return QuantumLevelResult(level=Criticality(level), example_tasks=tasks, analysis=analysis, sources=resolve(ids))
 
     async def quantum(self) -> QuantumResult:
+        """Task 3: the low, medium and high criticality levels in parallel, each cached on its own; if one fails the others are
+        cancelled.
+        """
         with self._timed("task_seconds_quantum"):
             levels = await gather_failfast(*(self._quantum_level(lv) for lv in ("low", "medium", "high")))
             model = self._answered_by(*(lv.analysis for lv in levels))
             return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=model, generated_at=_now())
 
     async def ask_quantum(self, question: str) -> QuantumAnswerResult:
+        """Task 3 fact-checker: answer a question about quantum computing and judge the claim in it (accurate, partly accurate,
+        misleading or exaggerated, or unanswerable).
+        """
         with self._timed("task_seconds_ask"):
             return await self._ask_quantum(question)
 

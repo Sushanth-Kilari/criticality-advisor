@@ -33,6 +33,8 @@ Topic = Literal["ecommerce", "medical", "quantum", "security", "implementation"]
 
 
 class Source(BaseModel):
+    """One entry of the verified source registry: what it is, its key finding, its limitations and the topics it supports."""
+
     model_config = ConfigDict(frozen=True)
 
     id: str
@@ -587,14 +589,17 @@ if len(_BY_ID) != len(SOURCES):  # explicit raise: an assert would vanish under 
 
 
 def get_source(source_id: str) -> Source:
+    """The registry entry with this id (KeyError if there is none)."""
     return _BY_ID[source_id]
 
 
 def all_source_ids() -> frozenset[str]:
+    """Every id in the registry."""
     return frozenset(_BY_ID)
 
 
 def unknown_source_ids(ids: Iterable[str]) -> list[str]:
+    """The ids in `ids` that are not in the registry, sorted (empty when all are verified)."""
     return sorted({i for i in ids if i not in _BY_ID})
 
 
@@ -605,6 +610,7 @@ def resolve(ids: Iterable[str]) -> list[Source]:
 
 
 def sources_for(*topics: Topic) -> list[Source]:
+    """The registry entries that support any of the given topics."""
     return [s for s in SOURCES if any(t in s.topics for t in topics)]
 
 

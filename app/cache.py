@@ -32,6 +32,10 @@ class _Flight:
 
 
 class ResultCache:
+    """TTL cache of finished results with in-flight de-duplication (see the module docstring). A `ttl_seconds` of 0 or less stores
+    nothing, but identical concurrent requests still share one computation.
+    """
+
     def __init__(
         self,
         ttl_seconds: int,
@@ -53,6 +57,7 @@ class ResultCache:
 
     @property
     def inflight_count(self) -> int:
+        """Number of computations running right now (for tests and metrics)."""
         return len(self._inflight)
 
     # ------------------------------------------------------------------ storage
@@ -98,6 +103,10 @@ class ResultCache:
     # ------------------------------------------------------------------ public
 
     async def get_or_compute(self, key: str, factory: Callable[[], Awaitable[T]]) -> T:
+        """Return the stored result for `key`, or run `factory()` once and share that one computation with every concurrent caller of the
+        same key. A successful result is stored when it finishes; if the last waiting caller is cancelled, the computation is
+        cancelled too.
+        """
         hit, value = self._get(key)
         if hit:
             self._metrics.inc("cache_hits_total")
@@ -121,4 +130,5 @@ class ResultCache:
                 self._metrics.inc("inflight_cancelled_total")
 
     def clear(self) -> None:
+        """Drop every stored result. Computations that are still running are not touched."""
         self._items.clear()

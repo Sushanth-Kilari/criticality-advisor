@@ -10,6 +10,11 @@ from typing import ClassVar
 
 
 class AdvisorError(Exception):
+    """Base class for every failure the application reports on purpose. `code` is the stable machine-readable name, `status_code` the
+    HTTP status, `user_message` the only text a user ever sees, and `headers` any extra response headers. No subclass carries a stack
+    trace, key or path.
+    """
+
     code = "internal_error"
     status_code = 500
     user_message = "Something went wrong on our side. Please try again."
@@ -22,6 +27,10 @@ class AdvisorError(Exception):
 
 
 class InvalidInputError(AdvisorError):
+    """The request is well formed but its content cannot be accepted (422): an unknown scenario, an empty or over-long task and similar.
+    Raised before any model call.
+    """
+
     code = "invalid_input"
     status_code = 422
     user_message = "The input could not be accepted."
@@ -44,6 +53,8 @@ class PatientDataRejectedError(InvalidInputError):
 
 
 class ConfigurationError(AdvisorError):
+    """No Gemini API key is configured (503). The deterministic features, which need no model, still work."""
+
     code = "gemini_not_configured"
     status_code = 503
     user_message = (
@@ -53,6 +64,8 @@ class ConfigurationError(AdvisorError):
 
 
 class AuthenticationFailedError(AdvisorError):
+    """Gemini rejected the server's key, or the project has no access to the model (reported as 502). Never retried."""
+
     code = "gemini_auth_failed"
     status_code = 502
     user_message = (
@@ -62,6 +75,8 @@ class AuthenticationFailedError(AdvisorError):
 
 
 class ModelUnavailableError(AdvisorError):
+    """Gemini reports that the configured model does not exist or is retired (reported as 502). Never retried."""
+
     code = "gemini_model_unavailable"
     status_code = 502
     user_message = (
@@ -105,6 +120,10 @@ class AuthenticationRequiredError(AdvisorError):
 
 
 class UpstreamUnavailableError(AdvisorError):
+    """Gemini is down, overloaded or unreachable (HTTP 5xx or a connection failure) after the bounded retries (503). Trying again later
+    may work.
+    """
+
     code = "gemini_unavailable"
     status_code = 503
     user_message = "Gemini is temporarily unavailable. Please try again shortly."
@@ -130,6 +149,10 @@ class UpstreamRejectedError(AdvisorError):
 
 
 class OutputValidationError(AdvisorError):
+    """The model's reply failed the schema or safety validation (502) and was discarded rather than shown. `detail` holds a value-free
+    summary of what failed, used only for the single repair attempt and never shown to users.
+    """
+
     code = "invalid_model_output"
     status_code = 502
     detail = ""  # scrubbed validation summary: used for one repair attempt, never shown to users

@@ -80,6 +80,31 @@ engine. They contain no model output; no screenshot of a live Gemini analysis is
 
 ![The simulated action gate blocks a refund that has only a bare confirmation](docs/screenshots/03-risk-engine-action-gate.png)
 
+## Error handling at a glance
+
+Every failure becomes a typed error (`app/errors.py`) with a stable `code`, a safe message and an HTTP status; every error body carries a `request_id` that also appears in the server log.
+No stack trace, key, path or raw provider text ever reaches a user (details go to the scrubbed log). The full matrix, with the model calls each case makes, is in
+[docs/ENGINEERING_QUALITY.md](docs/ENGINEERING_QUALITY.md) section 2 and is driven through the real gateway by `tests/test_resilience_matrix.py`.
+
+| Situation | What the application does | Code (HTTP) |
+|---|---|---|
+| No Gemini key | Says so; the deterministic risk engine and policy checks still work | `gemini_not_configured` (503) |
+| Gemini rejects the key or the project lacks model access (401, 403) | Not retried | `gemini_auth_failed` (502) |
+| Model id not found or retired (404) | Not retried | `gemini_model_unavailable` (502) |
+| Gemini rejects our request (400) | A server-side defect, logged at ERROR, **never blamed on the user**, not retried | `upstream_rejected_request` (502) |
+| Rate limit or quota at Gemini (429) | Retried with exponential backoff and jitter (bounded attempts), then reported with `Retry-After` | `rate_limited` (429) |
+| Gemini 5xx, connection failure, garbled body | Retried (bounded); then an optional fallback model if configured; then reported | `gemini_unavailable` (503) |
+| A call or a whole analysis runs out of time | A hard timeout per call and an end-to-end deadline per analysis; hung calls are cancelled | `gemini_timeout` (504) |
+| The model's reply fails schema or safety validation | **One** repair attempt with value-free diagnostics, then the reply is discarded, never shown | `invalid_model_output` (502) |
+| This process has used its Gemini call budget | Refused before any call, with an exact `Retry-After`; never retried | `call_budget_exhausted` (429) |
+| One client sends too many requests | Per-client limit (bounded memory, `X-Forwarded-For` ignored) with an exact `Retry-After` | `rate_limited` (429) |
+| Access token configured, missing or wrong | Checked before the rate limit, constant-time; failed guesses are rate limited | `unauthorized` (401) |
+| Oversized or malformed request | Refused before any route runs; no model call is made | `http_413` / `invalid_input` (413 / 422) |
+| Medical text that looks patient-identifying | Rejected before any model call (best-effort screening, not guaranteed de-identification); the text is never echoed | `patient_data_rejected` (422) |
+| One section of the consolidated report fails | The report is returned as **partial**, names the failed sections and whether a retry may help; nothing is invented | (200, `status: partial`) |
+| The client disconnects | The model call is cancelled when the last caller waiting for it leaves; the concurrency slot is released | n/a |
+| An unexpected exception | Generic message only; the exception class goes to the log, never its text | `internal_error` (500) |
+
 ## Architecture in brief
 
 Full detail and the threat mapping are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Request flow:

@@ -43,6 +43,8 @@ DEFAULT_SCENARIOS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class TaskSpec:
+    """One assignment task: its number, heading and the fixed output file stem (never built from user input)."""
+
     key: str
     number: int
     heading: str
@@ -58,6 +60,8 @@ TASKS: dict[str, TaskSpec] = {
 
 @dataclass
 class TaskOutput:
+    """The rendered result of one task: its Markdown, its JSON payload and how long it took."""
+
     spec: TaskSpec
     markdown: str
     payload: dict[str, Any]
@@ -136,6 +140,7 @@ async def _run(
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """The argument parser for `python -m app`."""
     p = argparse.ArgumentParser(
         prog="python -m app", description="Run the assignment tasks with Gemini and write Markdown and JSON outputs."
     )
@@ -152,6 +157,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None, *, gateway: ModelGateway | None = None, settings: Settings | None = None) -> int:
+    """Run the selected tasks against Gemini and write their outputs. Returns 0 if every task was written, 1 if any failed (the others
+    are still written) and 2 if Gemini is not configured. `gateway` and `settings` can be injected (tests do).
+    """
     args = build_parser().parse_args(argv)
     logging.getLogger("advisor").setLevel(logging.WARNING)  # retries and repairs still show; routine INFO lines are noise here
     settings = settings or Settings()

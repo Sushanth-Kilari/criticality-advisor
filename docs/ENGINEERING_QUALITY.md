@@ -12,9 +12,9 @@ python scripts/mutation_check.py        # proves the tests below notice 19 delib
 python scripts/benchmark.py --write docs/BENCHMARK.md   # mocked-model benchmark (about one minute)
 ```
 
-Test counts were taken from full local runs on 1 December 2026. The default `pytest` (pytest.ini adds `-m "not live"`) prints **1001 passed, 4 deselected**: the four
+Test counts were taken from full local runs on 1 December 2026. The default `pytest` (pytest.ini adds `-m "not live"`) prints **1062 passed, 4 deselected**: the four
 deselected tests are the live Gemini tests, which need a key and are never run in CI. A run that overrides that option (`pytest -o addopts=""`) selects them and prints
-**1001 passed, 4 skipped**, because they skip themselves when no key is set. "Deselected" and "skipped" are different outcomes; CI's own logs need a GitHub login, so these
+**1062 passed, 4 skipped**, because they skip themselves when no key is set. "Deselected" and "skipped" are different outcomes; CI's own logs need a GitHub login, so these
 counts are from the same commands run locally, not copied from a CI log. Nothing in this page was verified against live Gemini except where `docs/LIVE_VERIFICATION.md` says so.
 
 ## 1. Security

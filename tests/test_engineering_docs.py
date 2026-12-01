@@ -151,6 +151,23 @@ def test_the_documents_state_the_test_counts_with_the_right_word_for_the_live_te
     assert "deselected" in README
 
 
+def test_the_readme_error_table_lists_every_error_code_the_application_can_return():
+    """The README promises a complete picture of error handling; a code added to app/errors.py must be added to the table."""
+    from app.errors import AdvisorError
+
+    def subclasses(cls):
+        for sub in cls.__subclasses__():
+            yield sub
+            yield from subclasses(sub)
+
+    codes = {c.code for c in (AdvisorError, *subclasses(AdvisorError))}
+    assert "Error handling at a glance" in README
+    missing = sorted(code for code in codes if f"`{code}`" not in README)
+    assert not missing, f"error codes missing from the README error table: {missing}"
+    for promise in ("never blamed on the user", "One** repair attempt", "request_id", "No stack trace, key, path or raw provider text"):
+        assert promise in README, promise
+
+
 def test_the_command_line_the_fallback_model_and_the_prompt_notes_are_documented_honestly():
     deployment = " ".join((ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8").split())
     design = (ROOT / "docs" / "PROMPT_DESIGN.md").read_text(encoding="utf-8")

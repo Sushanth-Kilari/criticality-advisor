@@ -25,6 +25,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 class BodyLimitMiddleware:
+    """Pure-ASGI middleware that answers 413 to any request body above `max_bytes` before a route runs, counting the real bytes received
+    (not only Content-Length), and replays an accepted body to the application unchanged.
+    """
+
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app
         self.max_bytes = max_bytes

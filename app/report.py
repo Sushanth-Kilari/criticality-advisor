@@ -228,6 +228,9 @@ def build_report(
     generated: str,
     failures: Sequence[FailedSection] = (),
 ) -> str:
+    """The consolidated Markdown report for Tasks 1 to 3. A section that could not be generated is marked NOT GENERATED (never invented)
+    and a PARTIAL REPORT banner is added; every citation resolves to the verified registry and model text is escaped.
+    """
     by_section = {f.section: f for f in failures}
     ids: set[str] = set()
     if ecom:

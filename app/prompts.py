@@ -211,6 +211,9 @@ def _compose(*parts: str) -> str:
 
 
 def domain_prompt(domain: Domain) -> ChatPromptTemplate:
+    """Prompt for Task 1 or Task 2: a system message of trusted rules, count rules, examples, the policy decision and the verified
+    evidence, and a human message holding the scenario and the sanitised untrusted text.
+    """
     if domain == Domain.ECOMMERCE:
         rules, examples = ECOMMERCE_RULES, EXAMPLES_ECOMMERCE
     else:
@@ -220,21 +223,25 @@ def domain_prompt(domain: Domain) -> ChatPromptTemplate:
 
 
 def quantum_level_prompt() -> ChatPromptTemplate:
+    """Prompt for one criticality level of Task 3 (the comparison of classical AI and quantum computing)."""
     system = _compose(ROLE_QUANTUM, SAFETY_RULES, OUTPUT_RULES, QUANTUM_RULES, "<evidence>\n{evidence}\n</evidence>")
     return ChatPromptTemplate.from_messages([("system", system), ("human", _HUMAN_QUANTUM)])
 
 
 def quantum_ask_prompt() -> ChatPromptTemplate:
+    """Prompt for the Task 3 fact-checker: a user's question about quantum computing, treated as untrusted data."""
     system = _compose(ROLE_QUANTUM, SAFETY_RULES, QUANTUM_ASK_RULES, "<evidence>\n{evidence}\n</evidence>")
     return ChatPromptTemplate.from_messages([("system", system), ("human", _HUMAN_ASK)])
 
 
 def domain_evidence(domain: Domain) -> str:
+    """The verified-source block for the system message of a Task 1 or 2 prompt (e-commerce or medical topics plus security)."""
     topics = ("ecommerce", "security") if domain == Domain.ECOMMERCE else ("medical", "security")
     return evidence_block(*topics)
 
 
 def quantum_evidence() -> str:
+    """The verified-source block for the system message of a Task 3 prompt."""
     return evidence_block("quantum")
 
 

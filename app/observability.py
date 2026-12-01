@@ -29,6 +29,7 @@ log = logging.getLogger("advisor.http")
 
 
 def new_request_id(inbound: str | None) -> str:
+    """Return the inbound request id if it is a valid one, otherwise a new random id."""
     return inbound if inbound and _VALID_ID.fullmatch(inbound) else uuid.uuid4().hex
 
 
@@ -52,6 +53,9 @@ class AccessLogQueryFilter(logging.Filter):
 
 
 def protect_uvicorn_access_log() -> None:
+    """Install a filter on uvicorn's access logger that removes the query string from logged request lines, so a client-supplied secret
+    in a URL never reaches the log.
+    """
     logger = logging.getLogger("uvicorn.access")
     if not any(isinstance(f, AccessLogQueryFilter) for f in logger.filters):
         logger.addFilter(AccessLogQueryFilter())
@@ -64,6 +68,11 @@ def _safe_path(path: str) -> str:
 
 
 class ObservabilityMiddleware:
+    """Pure-ASGI middleware: gives each request an id (`X-Request-ID`), times it (`Server-Timing`), counts requests and status classes in
+    the metrics, and puts the id in a context variable for logs and error bodies. Nothing from the body, query string or other headers
+    is recorded.
+    """
+
     def __init__(self, app: ASGIApp, metrics: Metrics | None = None) -> None:
         self.app = app
         self.metrics = metrics or default_metrics

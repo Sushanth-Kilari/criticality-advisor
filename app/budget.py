@@ -24,6 +24,10 @@ from app.metrics import metrics as default_metrics
 
 
 class CallBudget:
+    """Sliding-window counter of the Gemini calls this process makes. `acquire()` records one call or raises CallBudgetExhaustedError; a
+    `limit` of 0 disables the budget.
+    """
+
     def __init__(
         self,
         limit: int,
@@ -39,9 +43,11 @@ class CallBudget:
 
     @property
     def limit(self) -> int:
+        """The most calls allowed per window (0 means unlimited)."""
         return self._limit
 
     def used(self) -> int:
+        """How many calls were made in the current window (expired ones are dropped first)."""
         self._expire()
         return len(self._calls)
 

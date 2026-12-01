@@ -10,6 +10,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """All configuration, read from the environment and `.env`. Secrets are `SecretStr`. Validators reject a fallback model that equals
+    the primary, an access token shorter than 16 characters, and a deadline shorter than one attempt.
+    """
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"))
@@ -87,18 +91,24 @@ class Settings(BaseSettings):
 
     @property
     def effective_deadline_seconds(self) -> float:
+        """The end-to-end budget for one analysis: GEMINI_DEADLINE_SECONDS if set, otherwise the larger of 240 s and twice the per-
+        attempt timeout.
+        """
         return self.gemini_deadline_seconds if self.gemini_deadline_seconds is not None else max(240.0, 2 * self.gemini_timeout_seconds)
 
     @property
     def gemini_configured(self) -> bool:
+        """True when a non-blank Gemini API key is present."""
         key = self.gemini_api_key.get_secret_value().strip() if self.gemini_api_key else ""
         return bool(key)
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """CORS_ORIGINS as a list of trimmed origins; empty means CORS is off."""
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """The process-wide Settings, created once and cached."""
     return Settings()

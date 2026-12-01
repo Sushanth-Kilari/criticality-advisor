@@ -64,6 +64,10 @@ def _percentile(sorted_values: list[float], q: float) -> float:
 
 
 class Metrics:
+    """Fixed-name, in-process counters, gauges and duration series. A name outside the fixed sets raises ValueError, so no user text can
+    ever become a metric.
+    """
+
     def __init__(self, window: int = 512) -> None:
         self._window = window
         self._counters: dict[str, int] = defaultdict(int)
@@ -71,34 +75,43 @@ class Metrics:
         self._series: dict[str, deque[float]] = defaultdict(lambda: deque(maxlen=window))
 
     def inc(self, name: str, amount: int = 1) -> None:
+        """Add to a counter (the name must be in COUNTERS)."""
         if name not in COUNTERS:
             raise ValueError(f"unknown counter {name!r}")
         self._counters[name] += amount
 
     def observe(self, name: str, seconds: float) -> None:
+        """Record a duration in seconds in a bounded window (the name must be in SERIES)."""
         if name not in SERIES:
             raise ValueError(f"unknown duration series {name!r}")
         self._series[name].append(max(0.0, float(seconds)))
 
     def gauge_add(self, name: str, amount: int) -> None:
+        """Change a gauge by `amount` (the name must be in GAUGES)."""
         if name not in GAUGES:
             raise ValueError(f"unknown gauge {name!r}")
         self._gauges[name] += amount
 
     def gauge_set(self, name: str, value: int) -> None:
+        """Set a gauge to `value` (the name must be in GAUGES)."""
         if name not in GAUGES:
             raise ValueError(f"unknown gauge {name!r}")
         self._gauges[name] = value
 
     def counter(self, name: str) -> int:
+        """Current value of a counter (0 if it was never incremented)."""
         return self._counters.get(name, 0)
 
     def reset(self) -> None:
+        """Clear every counter, gauge and series (tests)."""
         self._counters.clear()
         self._gauges.clear()
         self._series.clear()
 
     def snapshot(self) -> dict:
+        """A content-free summary: counters, gauges, duration percentiles (count, mean, p50, p95, max over the recent window) and derived
+        rates.
+        """
         durations = {}
         for name in sorted(SERIES):
             values = sorted(self._series.get(name, ()))
