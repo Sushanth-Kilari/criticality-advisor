@@ -18,8 +18,8 @@ VARS = {"policy_json": "{}", "evidence": "", "scenario_context": "c", "user_task
 
 # Fingerprint of every prompt template plus the repair note. If you change any prompt text, this fails: bump PROMPT_VERSION in app/prompts.py
 # (it is part of the cache key and is written into every output file), then paste the new values here.
-PINNED_VERSION = "2026-12-01.1"
-PINNED_SHA256 = "f494358196e977132689d7100dad07a33cdca23dc7e185c050403fe1f56f8ae5"
+PINNED_VERSION = "2026-12-01.2"
+PINNED_SHA256 = "0aa47799e361d765ace81d086b63debc06979d83dbe58193e568ab3aaa4c37c4"
 
 
 def _bounds(field: str) -> tuple[int, int]:
@@ -60,6 +60,17 @@ def test_the_task_3_prompts_do_not_get_the_risk_and_mitigation_counts_that_do_no
     for prompt in (prompts.quantum_level_prompt(), prompts.quantum_ask_prompt()):
         text = str(prompt.format_messages(evidence="e", level="low", example_tasks="x", question="q", repair_note="")[0].content)
         assert "<count_rules>" not in text
+
+
+def test_the_prompt_asks_for_one_measure_per_risk_and_states_the_cap_on_risk_ids_taken_from_the_schema():
+    """Second live diagnostic: telling the model a mitigation 'may cover up to four risks' led it to merge them into too few entries."""
+    from app.schemas import MitigationItem
+
+    system = _system(Domain.ECOMMERCE)
+    cap = next(m.max_length for m in MitigationItem.model_fields["risk_ids"].metadata if hasattr(m, "max_length"))
+    assert cap == 4 and "risk_ids may name at most four risks" in system
+    assert "at least as many mitigations as risks" in system
+    assert "may cover up to" not in system, "that wording invited merging mitigations into too few entries"
 
 
 def test_the_prompt_also_states_the_other_rules_the_validators_enforce():

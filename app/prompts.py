@@ -22,7 +22,7 @@ from app.schemas import Domain
 from app.sources import evidence_block
 
 PROMPT_VERSION = (
-    "2026-12-01.1"  # part of the cache key; bump when any prompt text changes (tests/test_prompt_counts.py pins a hash of the text)
+    "2026-12-01.2"  # part of the cache key; bump when any prompt text changes (tests/test_prompt_counts.py pins a hash of the text)
 )
 
 # --------------------------------------------------------------------------- components
@@ -64,13 +64,15 @@ code-enforced controls. A control that exists only as prompt wording is weak and
 # Added after the live evaluation of 1 December 2026: 12 of 30 first replies failed validation, and every violation was `risks` and
 # `mitigations` being too short (the schema needs 4 to 8 and 4 to 10, but the output rules above only spelled out the 5-and-5 and the
 # risk-to-mitigation link, and for a low-consequence task the model reasonably stopped at two or three). The counts are now stated in the
-# prompt; tests/test_prompt_counts.py derives them from the schema so the two cannot drift apart.
+# prompt; tests/test_prompt_counts.py derives them from the schema so the two cannot drift apart. A second diagnostic (new prompt, 15 runs)
+# showed `risks` too short gone but `mitigations` too short remaining (8) and one `risk_ids` over its cap of four: the first wording said a
+# mitigation "may cover up to four risks", which invites merging them into too few entries. It now asks for one measure per risk.
 DOMAIN_COUNT_RULES = """\
 <count_rules>
 A reply that breaks any count below is rejected, so check them before answering:
 - advantages: exactly 5. disadvantages: exactly 5.
 - risks: 4 to 8, even for a low-consequence task. List at least four distinct risks and rate the unlikely or minor ones "low"; do not stop at two or three.
-- mitigations: 4 to 10. Every risk id must appear in at least one mitigation's risk_ids (one mitigation may cover up to four risks).
+- mitigations: 4 to 10 separate entries. Write one concrete measure for each risk where you can, so you have at least as many mitigations as risks and never fewer than four. Every risk id must appear in at least one mitigation's risk_ids, and one entry's risk_ids may name at most four risks.
 - human_oversight: 2 to 8 rows.
 - source_ids: across the whole answer, cite at least three distinct ids taken from <evidence>.
 </count_rules>"""
