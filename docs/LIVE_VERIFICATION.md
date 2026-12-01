@@ -51,6 +51,16 @@ How to read it:
 - **The error path was exercised live:** a real 503 was retried twice with backoff and then reported as the application's safe error with no provider text, and the validation-failure-then-repair path ran once against the real model.
 - **Not shown by these runs:** `gemini-3.6-flash` on the current code (it answered only 503 on 30 November), the consolidated report, the browser interface with a real key, the access token, and the token counts (the usage callback ran on every call without error, but `/api/metrics` was not inspected, so recorded token counts are unverified).
 
+## Run of 1 December 2026: the command line (commit `9e95112`; `gemini-3.5-flash-lite`; Python 3.13.14, Windows)
+
+| Step | Command | Result |
+|---|---|---|
+| 21 | `python -m app --task all` (seven Gemini calls: Task 1 once, Task 2 at three tiers, Task 3 at three levels) | **All three tasks OK** (8.9 s, 14.2 s and 15.2 s; the tasks run concurrently). The log shows one transient 503 that was retried, and one reply that failed validation and was repaired by the single repair attempt. Files written to `outputs/`. |
+| 22 | an offline check of the written files (exact counts, tiers, ceilings, citations, no key-shaped text) and a read-through of the content | All structural checks pass; the content is specific to each scenario, labels unsourced statements as reasoning, and the autonomous-diagnosis analysis ends at "not automated". `tests/test_committed_outputs.py` re-runs those checks. |
+
+What this adds: Tasks 1, 2 (all three tiers) and 3 produced together, in one run, through the current gateway, and the first end-to-end proof that the command-line tool works against the real API.
+What it does not show: that the fallback model works live (no fallback was triggered), the consolidated report endpoint, the browser interface with a real key, or any measure of output quality beyond structure and policy compliance; the prompt evaluation (`python -m evals.run_eval`) has not been run.
+
 ## What step 6 proves
 
 - The real `ChatGoogleGenerativeAI` client, the LCEL prompt chain and Gemini's JSON-schema output work end to end with `gemini-3.6-flash`.

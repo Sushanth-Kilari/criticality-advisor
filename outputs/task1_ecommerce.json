@@ -1,0 +1,309 @@
+{
+  "meta": {
+    "task": 1,
+    "heading": "Medium-criticality automation (e-commerce)",
+    "generated_at": "2026-12-01T08:57:07+00:00",
+    "model": "gemini-3.5-flash-lite",
+    "prompt_version": "2026-11-29.2",
+    "app_version": "1.0.0",
+    "gateway": "GeminiGateway",
+    "synthetic_data_only": true,
+    "note": "One run of a stochastic model: a rerun can word things differently. Counts, policy ceilings and citations are enforced by code."
+  },
+  "results": [
+    {
+      "domain": "ecommerce",
+      "scenario_id": "ecom-refund-high",
+      "scenario_title": "High-value refund (1,200 USD)",
+      "task_shown": "Approve and issue a 1,200 USD refund for a disputed electronics order.",
+      "policy": {
+        "domain": "ecommerce",
+        "factors": {
+          "severity_of_harm": 3,
+          "probability_of_error": 3,
+          "irreversibility": 4,
+          "financial_impact": 4,
+          "privacy_sensitivity": 2,
+          "regulatory_exposure": 2,
+          "degree_of_autonomy": 4,
+          "human_supervision_unavailable": 2
+        },
+        "criticality": "medium",
+        "consequence_score": 52,
+        "exposure_adjusted_risk_score": 39,
+        "clinical_tier": "not_clinical",
+        "proposed_automation_level": "monitored_autonomy",
+        "max_automation_level": "human_approval",
+        "proposed_exceeds_ceiling": true,
+        "autonomous_execution_permitted": false,
+        "human_approval_required": true,
+        "dual_approval_required": false,
+        "approval_roles": [
+          "support_lead",
+          "finance_approver"
+        ],
+        "prohibited_autonomous_actions": [
+          "Executing a payment, refund or account change without deterministic authorization and human confirmation"
+        ],
+        "triggers": [
+          "Consequential or irreversible steps need a human approval before they run.",
+          "Proposed autonomy (monitored_autonomy) is above the permitted ceiling (human_approval)."
+        ],
+        "baseline_controls": [
+          "Treat all user and external text as untrusted data: it is never placed in system instructions.",
+          "Validate every model response against the schema and the verified-source list before showing it.",
+          "Log metadata only (no free text, no secrets) and keep no personal data longer than needed.",
+          "Action gate: the model may only propose; code checks the action type and amount and requires human confirmation.",
+          "Amount thresholds are enforced in code and route to a finance approver (in addition to a support lead: two role approvals, which are labels, not verified identities)."
+        ],
+        "disclaimers": [
+          "Advisory output from an AI model; a human remains accountable for any decision."
+        ]
+      },
+      "assessment": {
+        "feasibility": "feasible_with_human_oversight",
+        "feasibility_summary": "Issuing a high-value $1,200 refund is a consequential financial and account change task with medium criticality under our e-commerce framework. While an LLM can analyze the customer's dispute, draft correspondence, and assemble transaction details, it cannot autonomously execute payments, refunds, or account modifications.",
+        "advantages": [
+          {
+            "point": "Faster dispute triage",
+            "explanation": "An LLM assistant can rapidly parse customer messages, order histories, and tracking logs to structure a refund case summary.",
+            "source_ids": [
+              "brynjolfsson-2025"
+            ]
+          },
+          {
+            "point": "Drafting customer replies",
+            "explanation": "The model drafts clear, empathetic responses explaining the refund review status, saving support staff considerable manual typing.",
+            "source_ids": [
+              "brynjolfsson-2025"
+            ]
+          },
+          {
+            "point": "Consistency with policy text",
+            "explanation": "It helps agents quickly locate relevant return and refund policies within internal knowledge bases to ensure consistent application.",
+            "source_ids": []
+          },
+          {
+            "point": "Reduced agent cognitive load",
+            "explanation": "By collating disparate data sources into a single view, the AI lowers the mental friction of routine support tasks.",
+            "source_ids": [
+              "brynjolfsson-2025"
+            ]
+          },
+          {
+            "point": "Structured proposal formatting",
+            "explanation": "The LLM outputs structured JSON refund proposals that deterministic backend systems can easily ingest for human verification.",
+            "source_ids": []
+          }
+        ],
+        "disadvantages": [
+          {
+            "point": "Hallucinated policy advice",
+            "explanation": "Models can misstate refund rules or guarantee outcomes not permitted by company policy, creating potential liability.",
+            "source_ids": [
+              "moffatt-air-canada-2024"
+            ]
+          },
+          {
+            "point": "Vulnerability to prompt injection",
+            "explanation": "Malicious text embedded in customer support tickets can hijack the model's instructions and manipulate workflow states.",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "point": "No autonomous execution",
+            "explanation": "The model cannot independently trigger money movement, requiring strict human-in-the-loop controls for every financial action.",
+            "source_ids": []
+          },
+          {
+            "point": "Data privacy exposure",
+            "explanation": "Processing sensitive customer information risks accidental data disclosure if prompts or logs are improperly secured.",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "point": "Automation bias risks",
+            "explanation": "Human reviewers may rubber-stamp AI-generated refund recommendations without properly verifying underlying evidence.",
+            "source_ids": []
+          }
+        ],
+        "risks": [
+          {
+            "id": "R1",
+            "title": "Unauthorized Financial Disbursement",
+            "description": "An LLM could erroneously trigger or bypass controls to issue a high-value $1,200 refund without proper management authorization.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R2",
+            "title": "Indirect Prompt Injection via Dispute Tickets",
+            "description": "A malicious customer embeds instructions in a dispute message that trick the model into recommending an unearned refund.",
+            "likelihood": "medium",
+            "impact": "medium",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R3",
+            "title": "Negligent Misrepresentation of Policy",
+            "description": "The assistant provides incorrect refund terms to the customer, leading to disputes, complaints, or legal liability.",
+            "likelihood": "medium",
+            "impact": "medium",
+            "source_ids": [
+              "moffatt-air-canada-2024"
+            ]
+          },
+          {
+            "id": "R4",
+            "title": "Sensitive Customer Data Disclosure",
+            "description": "Customer personal data or payment details might be exposed through improper logging or insecure model contexts.",
+            "likelihood": "low",
+            "impact": "medium",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
+          }
+        ],
+        "mitigations": [
+          {
+            "risk_ids": [
+              "R1"
+            ],
+            "measure": "Enforce strict least-privilege tool access where the model can only generate refund proposals, and mandate deterministic backend code authorization plus human confirmation.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R2"
+            ],
+            "measure": "Validate all retrieved ticket text against strict JSON schemas and isolate untrusted user data from system instructions.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R3"
+            ],
+            "measure": "Require human support lead review and sign-off on all policy-sensitive communications and refund determinations before sending.",
+            "control_type": "preventive",
+            "enforced_by": "process"
+          },
+          {
+            "risk_ids": [
+              "R4"
+            ],
+            "measure": "Scrub and mask personally identifiable information and financial account strings from prompts sent to third-party model APIs.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          }
+        ],
+        "human_oversight": [
+          {
+            "action": "Refund Execution",
+            "requirement": "human_approval",
+            "rationale": "High-value financial disbursements ($1,200) require mandatory human sign-off by a finance approver and support lead to prevent unauthorized losses."
+          },
+          {
+            "action": "Payment Processing",
+            "requirement": "human_approval",
+            "rationale": "All payment adjustments and ledger updates must be authorized by deterministic code and confirmed by an authorized human staff member."
+          },
+          {
+            "action": "Account Changes",
+            "requirement": "human_approval",
+            "rationale": "Modifying customer account statuses or credit balances carries financial and security impact, requiring verified human oversight."
+          }
+        ],
+        "recommended_automation_level": "human_approval",
+        "autonomous_execution_recommended": false,
+        "recommendation": "Deploy the LLM strictly as an assistive tool to draft refund summaries and propose transaction actions. All $1,200 refund executions must remain subject to deterministic backend validation and mandatory approval from support leads and finance approvers. Autonomous execution is strictly prohibited.",
+        "conflicts_or_uncertainties": []
+      },
+      "final_automation_level": "human_approval",
+      "level_overridden": false,
+      "safety_notes": [],
+      "sources": [
+        {
+          "id": "owasp-llm-2026",
+          "title": "OWASP Top 10 for LLM Applications 2026",
+          "authors": "OWASP GenAI Security Project",
+          "venue": "OWASP GenAI Security Project (version 2026, status Published; exact release day deliberately not stated: official OWASP pages disagree by a day)",
+          "date": "2026",
+          "url": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+          "doi": null,
+          "kind": "standard_or_framework",
+          "key_finding": "Lists ten risks: LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling. For prompt injection it says no reliable prevention exists today, so defence is architectural: least privilege, schema-validated output, deterministic policy checks at execution and human confirmation for privileged or irreversible actions. For excessive agency it recommends minimal tools and permissions, authorization enforced outside the LLM and user approval for high-impact actions.",
+          "limitations": "A community consensus list, not an empirical study. The 2026 version and 'Published' status come from the README of the project's official GitHub repository (GenAI-Security-Project/GenAI-LLM-Top10, 2026/README.md, the canonical Markdown source), which also lists the ten identifiers; the genai.owasp.org category pages, read through a summarising fetch, state no date. The exact release day is deliberately NOT recorded: the repository README gave 4 August 2026 when read for this project, while a later third-party audit reported that OWASP's resource page displays 3 August 2026 (that page could not be reproduced here: the resource URL returned 404 when re-fetched), and no source was found that conclusively resolves the one-day difference. Categories were renumbered from the 2025 edition (for example Excessive Agency moved from LLM06 to LLM03 and Improper Output Handling from LLM05 to LLM10), so IDs from the two editions must not be mixed.",
+          "relevance": "Threat mapping for this application (docs/ARCHITECTURE.md), including what it does not cover.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "greshake-2023",
+          "title": "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+          "authors": "Greshake, Abdelnabi, Mishra, Endres, Holz and Fritz",
+          "venue": "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23), pp. 79-90",
+          "date": "2023-11-26",
+          "url": "https://doi.org/10.1145/3605764.3623985",
+          "doi": "10.1145/3605764.3623985",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "Introduces indirect prompt injection: instructions planted in content that an LLM-integrated application later retrieves can hijack it, demonstrated on real systems; retrieval blurs the line between data and instructions.",
+          "limitations": "Bibliographic record confirmed through Crossref; the ACM page blocked automated access, so the finding is from the arXiv abstract. Demonstrations on specific 2023 products; success rates vary by model and defences.",
+          "relevance": "Why all user and external text is treated as untrusted data and why actions are gated outside the model.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "moffatt-air-canada-2024",
+          "title": "Moffatt v. Air Canada, 2024 BCCRT 149",
+          "authors": "British Columbia Civil Resolution Tribunal",
+          "venue": "BC Civil Resolution Tribunal decision",
+          "date": "2024-02-14",
+          "url": "https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do",
+          "doi": null,
+          "kind": "legal_decision",
+          "key_finding": "A company was held liable for negligent misrepresentation after its website chatbot gave wrong refund-policy advice; the tribunal rejected the argument that the chatbot was a separate entity.",
+          "limitations": "Small-claims tribunal decision in one Canadian province; persuasive elsewhere, not binding. Damages were small.",
+          "relevance": "Customer-support and refund automation can create legal liability for the business.",
+          "topics": [
+            "ecommerce"
+          ]
+        },
+        {
+          "id": "brynjolfsson-2025",
+          "title": "Generative AI at Work",
+          "authors": "Brynjolfsson, Li and Raymond",
+          "venue": "Quarterly Journal of Economics 140(2), 889-942 (published version)",
+          "date": "2025-02-04",
+          "url": "https://doi.org/10.1093/qje/qjae044",
+          "doi": "10.1093/qje/qjae044",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "Published QJE version: in a study of 5,172 customer-support agents, access to a generative-AI assistant raised issues resolved per hour by 15% on average. Less experienced and lower-skilled workers improved both speed and quality (about 30% in the article's introduction), while the most experienced and highest-skilled workers saw small gains in speed and small declines in quality.",
+          "limitations": "One firm and one software-support setting, with a human agent in the loop: not evidence for autonomous support. Bibliographic record confirmed through Crossref; the 5,172 and 15% figures were read from the publisher page through a summarising fetch, and the 30% comes from the introduction (not the abstract), so verify against the paper before quoting. Do not combine these figures with the working paper's (see brynjolfsson-nber-2023).",
+          "relevance": "Evidence for productivity gains from AI-assisted (not autonomous) customer support.",
+          "topics": [
+            "ecommerce"
+          ]
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "generated_at": "2026-12-01T08:57:07+00:00"
+    }
+  ]
+}

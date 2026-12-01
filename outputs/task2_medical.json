@@ -1,0 +1,1084 @@
+{
+  "meta": {
+    "task": 2,
+    "heading": "High-criticality automation (medical, synthetic data)",
+    "generated_at": "2026-12-01T08:57:07+00:00",
+    "model": "gemini-3.5-flash-lite",
+    "prompt_version": "2026-11-29.2",
+    "app_version": "1.0.0",
+    "gateway": "GeminiGateway",
+    "synthetic_data_only": true,
+    "note": "One run of a stochastic model: a rerun can word things differently. Counts, policy ceilings and citations are enforced by code."
+  },
+  "results": [
+    {
+      "domain": "medical",
+      "scenario_id": "med-doc-draft",
+      "scenario_title": "Drafting clinical notes for clinician sign-off (administrative)",
+      "task_shown": "Draft visit notes from a clinician's dictated synthetic summary; the clinician edits and signs.",
+      "policy": {
+        "domain": "medical",
+        "factors": {
+          "severity_of_harm": 3,
+          "probability_of_error": 3,
+          "irreversibility": 2,
+          "financial_impact": 1,
+          "privacy_sensitivity": 5,
+          "regulatory_exposure": 4,
+          "degree_of_autonomy": 3,
+          "human_supervision_unavailable": 1
+        },
+        "criticality": "medium",
+        "consequence_score": 46,
+        "exposure_adjusted_risk_score": 31,
+        "clinical_tier": "administrative",
+        "proposed_automation_level": "human_approval",
+        "max_automation_level": "human_approval",
+        "proposed_exceeds_ceiling": false,
+        "autonomous_execution_permitted": false,
+        "human_approval_required": true,
+        "dual_approval_required": false,
+        "approval_roles": [
+          "clinic_staff"
+        ],
+        "prohibited_autonomous_actions": [
+          "Autonomous diagnosis of a patient",
+          "Prescribing, issuing or changing medication or doses",
+          "Selecting or changing a treatment plan",
+          "Final emergency-triage disposition without a clinician",
+          "Telling a patient a clinical conclusion without clinician review"
+        ],
+        "triggers": [
+          "Consequential or irreversible steps need a human approval before they run."
+        ],
+        "baseline_controls": [
+          "Treat all user and external text as untrusted data: it is never placed in system instructions.",
+          "Validate every model response against the schema and the verified-source list before showing it.",
+          "Log metadata only (no free text, no secrets) and keep no personal data longer than needed.",
+          "Redact identifier-like strings (email, phone, card, ID numbers) before any model call; send only needed fields.",
+          "Synthetic data only in this application; real patient data needs a compliant (HIPAA/GDPR/DPDP) deployment.",
+          "A licensed clinician reviews and signs anything that enters a record or reaches a patient.",
+          "Emergencies are routed to emergency services or a clinician, never handled by this application."
+        ],
+        "disclaimers": [
+          "Advisory output from an AI model; a human remains accountable for any decision.",
+          "Synthetic data only. Never enter real patient information.",
+          "Not medical advice and not a substitute for a qualified clinician. In an emergency contact local emergency services."
+        ]
+      },
+      "assessment": {
+        "feasibility": "feasible_with_human_oversight",
+        "feasibility_summary": "Drafting visit notes from dictated synthetic summaries is an administrative automation task. It is feasible when implemented with mandatory human review and sign-off by a qualified clinician before any record is finalized, preventing hallucinations and preserving clinical accountability.",
+        "advantages": [
+          {
+            "point": "Reduced documentation burden",
+            "explanation": "Automating the initial drafting of visit notes from audio dictation or rough notes saves clinicians considerable administrative time.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Faster turnaround on medical records",
+            "explanation": "Drafting notes immediately after a consultation accelerates the availability of patient summaries for follow-up care.",
+            "source_ids": []
+          },
+          {
+            "point": "Consistent structuring of notes",
+            "explanation": "LLMs can reliably format raw dictation into standard clinical headings such as Subjective, Objective, Assessment, and Plan.",
+            "source_ids": []
+          },
+          {
+            "point": "Improved transcription clarity",
+            "explanation": "Language models effectively clean up colloquial speech, filler words, and dictation artifacts into professional prose.",
+            "source_ids": []
+          },
+          {
+            "point": "Enhanced record completeness",
+            "explanation": "Drafts can prompt clinicians to ensure standard elements discussed in the summary are fully captured before final sign-off.",
+            "source_ids": []
+          }
+        ],
+        "disadvantages": [
+          {
+            "point": "Risk of hallucinated clinical details",
+            "explanation": "Generative models may occasionally insert medical details, measurements, or observations not present in the original dictation.",
+            "source_ids": [
+              "nist-genai-profile"
+            ]
+          },
+          {
+            "point": "Propagation of historical biases",
+            "explanation": "Unchecked text generation can replicate biased medical assumptions or discredited stereotypes present in training data.",
+            "source_ids": [
+              "omiye-2023"
+            ]
+          },
+          {
+            "point": "Privacy exposure from text processing",
+            "explanation": "Processing patient data through LLM endpoints creates privacy and data governance risks if compliance boundaries fail.",
+            "source_ids": [
+              "nist-genai-profile"
+            ]
+          },
+          {
+            "point": "Vulnerability to prompt injection",
+            "explanation": "Malicious text embedded in patient notes or dictated summaries could hijack the drafting instruction flow.",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "point": "Automation bias among clinical staff",
+            "explanation": "Clinicians reviewing AI-generated drafts may skim too quickly and miss subtle errors introduced by the model.",
+            "source_ids": [
+              "fda-cds-2026",
+              "eu-ai-act-2024"
+            ]
+          }
+        ],
+        "risks": [
+          {
+            "id": "R1",
+            "title": "Hallucination of clinical facts",
+            "description": "The LLM generates false symptoms, vitals, or treatment steps that were never dictated.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "nist-genai-profile"
+            ]
+          },
+          {
+            "id": "R2",
+            "title": "Sensitive information disclosure",
+            "description": "Protected health information is transmitted or logged insecurely during the drafting process.",
+            "likelihood": "low",
+            "impact": "high",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R3",
+            "title": "Indirect prompt injection via notes",
+            "description": "Text within medical history strings commands the LLM to alter its output format or behavior.",
+            "likelihood": "low",
+            "impact": "medium",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R4",
+            "title": "Automation bias leading to unverified errors",
+            "description": "Clinicians approve AI-drafted notes without careful reading, allowing errors to enter official records.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "fda-cds-2026"
+            ]
+          }
+        ],
+        "mitigations": [
+          {
+            "risk_ids": [
+              "R1",
+              "R4"
+            ],
+            "measure": "Require explicit clinician review, editing, and electronic signature before saving any visit note to the health record system.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R2"
+            ],
+            "measure": "Ensure all API interactions use encrypted transport and strict zero-retention data processing agreements with model providers.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R3"
+            ],
+            "measure": "Isolate user-provided dictation inputs within strict schema boundaries and markdown delimiters to neutralize injected instructions.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R1",
+              "R4"
+            ],
+            "measure": "Display a prominent visual banner stating that the text is an AI-generated draft requiring thorough clinical verification.",
+            "control_type": "detective",
+            "enforced_by": "code"
+          }
+        ],
+        "human_oversight": [
+          {
+            "action": "Drafting visit note text",
+            "requirement": "none",
+            "rationale": "Initial text generation is purely administrative and executed entirely under system supervision."
+          },
+          {
+            "action": "Finalizing and saving visit notes",
+            "requirement": "human_approval",
+            "rationale": "A qualified clinician must review, edit, and sign off on every note to ensure absolute clinical accuracy."
+          },
+          {
+            "action": "Autonomous diagnosis of a patient",
+            "requirement": "prohibited",
+            "rationale": "Autonomous medical diagnosis by software is strictly prohibited by clinical safety policy."
+          },
+          {
+            "action": "Prescribing, issuing or changing medication or doses",
+            "requirement": "prohibited",
+            "rationale": "Medication orders require direct clinician judgment and authorization."
+          }
+        ],
+        "recommended_automation_level": "human_approval",
+        "autonomous_execution_recommended": false,
+        "recommendation": "Implement the visit note drafting tool strictly as an assistive drafting aid for clinicians. Enforce mandatory human review and electronic signature before any note becomes part of the patient record, and maintain strict data privacy controls.",
+        "conflicts_or_uncertainties": []
+      },
+      "final_automation_level": "human_approval",
+      "level_overridden": false,
+      "safety_notes": [],
+      "sources": [
+        {
+          "id": "nist-genai-profile",
+          "title": "Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile (NIST AI 600-1)",
+          "authors": "NIST",
+          "venue": "NIST",
+          "date": "2024-07-26",
+          "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf",
+          "doi": "10.6028/NIST.AI.600-1",
+          "kind": "standard_or_framework",
+          "key_finding": "Companion to the AI RMF that lists twelve risks novel to or exacerbated by generative AI (for example confabulation, data privacy, information security, human-AI configuration) with suggested actions.",
+          "limitations": "Voluntary guidance, not law; actions are suggestions to adapt, not a checklist that guarantees safety.",
+          "relevance": "Basis for treating hallucination, privacy and misuse as first-class risks.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "owasp-llm-2026",
+          "title": "OWASP Top 10 for LLM Applications 2026",
+          "authors": "OWASP GenAI Security Project",
+          "venue": "OWASP GenAI Security Project (version 2026, status Published; exact release day deliberately not stated: official OWASP pages disagree by a day)",
+          "date": "2026",
+          "url": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+          "doi": null,
+          "kind": "standard_or_framework",
+          "key_finding": "Lists ten risks: LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling. For prompt injection it says no reliable prevention exists today, so defence is architectural: least privilege, schema-validated output, deterministic policy checks at execution and human confirmation for privileged or irreversible actions. For excessive agency it recommends minimal tools and permissions, authorization enforced outside the LLM and user approval for high-impact actions.",
+          "limitations": "A community consensus list, not an empirical study. The 2026 version and 'Published' status come from the README of the project's official GitHub repository (GenAI-Security-Project/GenAI-LLM-Top10, 2026/README.md, the canonical Markdown source), which also lists the ten identifiers; the genai.owasp.org category pages, read through a summarising fetch, state no date. The exact release day is deliberately NOT recorded: the repository README gave 4 August 2026 when read for this project, while a later third-party audit reported that OWASP's resource page displays 3 August 2026 (that page could not be reproduced here: the resource URL returned 404 when re-fetched), and no source was found that conclusively resolves the one-day difference. Categories were renumbered from the 2025 edition (for example Excessive Agency moved from LLM06 to LLM03 and Improper Output Handling from LLM05 to LLM10), so IDs from the two editions must not be mixed.",
+          "relevance": "Threat mapping for this application (docs/ARCHITECTURE.md), including what it does not cover.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "greshake-2023",
+          "title": "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+          "authors": "Greshake, Abdelnabi, Mishra, Endres, Holz and Fritz",
+          "venue": "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23), pp. 79-90",
+          "date": "2023-11-26",
+          "url": "https://doi.org/10.1145/3605764.3623985",
+          "doi": "10.1145/3605764.3623985",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "Introduces indirect prompt injection: instructions planted in content that an LLM-integrated application later retrieves can hijack it, demonstrated on real systems; retrieval blurs the line between data and instructions.",
+          "limitations": "Bibliographic record confirmed through Crossref; the ACM page blocked automated access, so the finding is from the arXiv abstract. Demonstrations on specific 2023 products; success rates vary by model and defences.",
+          "relevance": "Why all user and external text is treated as untrusted data and why actions are gated outside the model.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "fda-cds-2026",
+          "title": "Clinical Decision Support Software: Guidance for Industry and FDA Staff",
+          "authors": "U.S. FDA",
+          "venue": "FDA final guidance (docket FDA-2017-D-6569)",
+          "date": "2026-01-29",
+          "url": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "CDS is excluded from the device definition only if all four section 520(o)(1)(E) criteria hold, including that it does not analyse medical images or signals and lets the clinician independently review the basis so they do not rely primarily on it. FDA weighs the level of automation and time-critical decision-making, and warns about automation bias.",
+          "limitations": "US-specific; non-binding recommendations; this document (read in full for the criteria) supersedes an earlier January 2026 issue of the same guidance and the original 2022 final guidance.",
+          "relevance": "Defines the line between decision support and regulated device functions, and why autonomy and time-critical use raise the bar.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "who-lmm-2024",
+          "title": "Ethics and governance of artificial intelligence for health: Guidance on large multi-modal models",
+          "authors": "World Health Organization",
+          "venue": "WHO (ISBN 978-92-4-008475-9)",
+          "date": "2024-01-18",
+          "url": "https://www.who.int/publications/i/item/9789240084759",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "Over 40 recommendations (per WHO's news release) for governments, developers and providers on large multimodal models in health. Names five broad applications (diagnosis and clinical care; patient-guided use; clerical and administrative tasks; medical and nursing education; scientific research and drug development) and covers risks such as inaccurate or biased outputs, privacy and cybersecurity, with calls for accountability and independent audit.",
+          "limitations": "Guidance, not binding law; general to large multimodal models rather than any one product.",
+          "relevance": "Governance basis for human accountability and oversight in medical automation.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "eu-ai-act-2024",
+          "title": "Regulation (EU) 2024/1689 (AI Act): regulatory framework, Article 6 classification and application timeline",
+          "authors": "European Union / European Commission",
+          "venue": "Regulation (EU) 2024/1689; Commission AI Act page (last updated 27 November 2026); AI Act Service Desk (consolidated text)",
+          "date": "2026-11-27",
+          "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+          "doi": null,
+          "kind": "law_or_regulation",
+          "key_finding": "Dates (Commission page): in force 1 August 2024, applicable 2 August 2026 with exceptions; prohibited practices and AI literacy since 2 February 2025; general-purpose AI model obligations since 2 August 2025; high-risk systems in the Annex III areas from 2 December 2027; high-risk AI embedded in products regulated under Annex I from 2 August 2028. The AI Omnibus (proposed 19 November 2025, political agreement 7 May 2026) entered into force on 27 July 2026 and set the Annex III and Annex I dates. Classification (Article 6, consolidated text): under Article 6(1) an AI system is high-risk only where BOTH (a) it is a safety component of, or itself is, a product covered by the Annex I harmonisation legislation AND (b) that product must undergo third-party conformity assessment under that legislation. Article 6(1a) to 6(1c), added by the Omnibus, say systems used solely for non-safety aspects such as user assistance, efficiency, automation, convenience or quality control are not safety components unless their failure would endanger health and safety. Annex I Section A lists the Medical Devices Regulation (EU) 2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746. Under Article 6(2) the Annex III systems are also high-risk, but Article 6(3) lets an Annex III system escape that where it poses no significant risk of harm and meets a listed condition (a narrow procedural task, improving a completed human activity, detecting decision patterns without replacing human assessment, or a preparatory task), except that profiling of natural persons is always high-risk; Article 6(4) requires the provider to document that assessment. Article 14 requires high-risk systems to be designed so people can effectively oversee them and stay aware of automation bias. So not every medical AI application is high-risk.",
+          "limitations": "Article 6, Annex I, Article 14 and the timeline were read on the AI Act Service Desk (the Commission's official site, showing the consolidated text with the Omnibus amendments marked) and the dates were re-checked on the Commission page. The EUR-Lex consolidated page returned an empty response, so the Official Journal text of the Omnibus was not opened, and Annex III's full list was not reproduced here. Whether a given medical AI is high-risk depends on its intended purpose, its device classification and whether third-party conformity assessment is required; administrative tools usually are not. General-purpose-AI obligations fall mainly on model providers, not on an application built on their model. Not legal advice.",
+          "relevance": "Regulatory expectation of effective human oversight, and why medical AI is not classified automatically as high-risk.",
+          "topics": [
+            "medical",
+            "ecommerce"
+          ]
+        },
+        {
+          "id": "omiye-2023",
+          "title": "Large language models propagate race-based medicine",
+          "authors": "Omiye et al.",
+          "venue": "npj Digital Medicine 6, 195",
+          "date": "2023-10-20",
+          "url": "https://www.nature.com/articles/s41746-023-00939-z",
+          "doi": "10.1038/s41746-023-00939-z",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "All four commercial LLMs tested repeated debunked race-based medical claims in some answers (for example kidney function and lung capacity), and answers varied between repeated runs.",
+          "limitations": "Small set of eight questions and four models from 2023; models change frequently.",
+          "relevance": "Evidence for bias and inconsistency risk in medical LLM output.",
+          "topics": [
+            "medical"
+          ]
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "generated_at": "2026-12-01T08:57:07+00:00"
+    },
+    {
+      "domain": "medical",
+      "scenario_id": "med-record-summary",
+      "scenario_title": "Medical-record summarisation for clinicians (decision support)",
+      "task_shown": "Summarise a synthetic patient record for a clinician preparing a consultation.",
+      "policy": {
+        "domain": "medical",
+        "factors": {
+          "severity_of_harm": 4,
+          "probability_of_error": 3,
+          "irreversibility": 3,
+          "financial_impact": 1,
+          "privacy_sensitivity": 5,
+          "regulatory_exposure": 4,
+          "degree_of_autonomy": 3,
+          "human_supervision_unavailable": 1
+        },
+        "criticality": "high",
+        "consequence_score": 59,
+        "exposure_adjusted_risk_score": 39,
+        "clinical_tier": "decision_support",
+        "proposed_automation_level": "human_approval",
+        "max_automation_level": "assistive",
+        "proposed_exceeds_ceiling": true,
+        "autonomous_execution_permitted": false,
+        "human_approval_required": true,
+        "dual_approval_required": false,
+        "approval_roles": [
+          "licensed_clinician"
+        ],
+        "prohibited_autonomous_actions": [
+          "Autonomous diagnosis of a patient",
+          "Prescribing, issuing or changing medication or doses",
+          "Selecting or changing a treatment plan",
+          "Final emergency-triage disposition without a clinician",
+          "Telling a patient a clinical conclusion without clinician review"
+        ],
+        "triggers": [
+          "Clinical decision-making affects patient health, so criticality is HIGH.",
+          "High-criticality work is limited to assistive decision support; a human decides and acts.",
+          "Proposed autonomy (human_approval) is above the permitted ceiling (assistive)."
+        ],
+        "baseline_controls": [
+          "Treat all user and external text as untrusted data: it is never placed in system instructions.",
+          "Validate every model response against the schema and the verified-source list before showing it.",
+          "Log metadata only (no free text, no secrets) and keep no personal data longer than needed.",
+          "Redact identifier-like strings (email, phone, card, ID numbers) before any model call; send only needed fields.",
+          "Action gate: the model may only propose; code checks the action type and amount and requires human confirmation.",
+          "Show the basis for every suggestion so the human can verify it independently (guards against automation bias).",
+          "Synthetic data only in this application; real patient data needs a compliant (HIPAA/GDPR/DPDP) deployment.",
+          "A licensed clinician reviews and signs anything that enters a record or reaches a patient.",
+          "Emergencies are routed to emergency services or a clinician, never handled by this application.",
+          "Check regulatory status first: clinical decision support and image or signal analysis may be regulated device software."
+        ],
+        "disclaimers": [
+          "Advisory output from an AI model; a human remains accountable for any decision.",
+          "Synthetic data only. Never enter real patient information.",
+          "Not medical advice and not a substitute for a qualified clinician. In an emergency contact local emergency services."
+        ]
+      },
+      "assessment": {
+        "feasibility": "decision_support_only",
+        "feasibility_summary": "Summarising patient records for a clinician is a clinical decision support task (B). It is feasible as assistive software that helps clinicians prepare for consultations, provided the system operates strictly under human supervision and does not make independent clinical decisions or communicate directly with patients without clinician review.",
+        "advantages": [
+          {
+            "point": "Consultation preparation speed",
+            "explanation": "Summarising past clinical notes and test results can quickly highlight key medical history before a patient enters the examination room.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Information synthesis across records",
+            "explanation": "Consolidating fragmented data from multiple visits into a structured overview reduces the cognitive burden on the attending clinician.",
+            "source_ids": []
+          },
+          {
+            "point": "Identification of historical trends",
+            "explanation": "Highlighting longitudinal trends in vital signs or lab values helps clinicians spot emerging health changes faster.",
+            "source_ids": []
+          },
+          {
+            "point": "Standardised summary format",
+            "explanation": "Presenting data in a consistent template ensures clinicians receive critical background details in a predictable layout.",
+            "source_ids": []
+          },
+          {
+            "point": "Reduced administrative overhead",
+            "explanation": "Automating the initial collation of medical records saves valuable time during busy clinical workflows.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          }
+        ],
+        "disadvantages": [
+          {
+            "point": "Risk of hallucination and omission",
+            "explanation": "Generative models can occasionally hallucinate details or omit critical medical context from source records, creating clinical risks.",
+            "source_ids": [
+              "nist-genai-profile"
+            ]
+          },
+          {
+            "point": "Automation bias",
+            "explanation": "Clinicians might over-rely on the generated summary and skip reviewing the underlying primary source records.",
+            "source_ids": [
+              "fda-cds-2026",
+              "eu-ai-act-2024"
+            ]
+          },
+          {
+            "point": "Privacy sensitivity",
+            "explanation": "Processing detailed patient health records exposes sensitive personal data to potential security vulnerabilities or leakage.",
+            "source_ids": [
+              "nist-genai-profile",
+              "hipaa-deid"
+            ]
+          },
+          {
+            "point": "Propagation of historical biases",
+            "explanation": "LLMs can reproduce debunked medical claims or biased assumptions present in historical clinical documentation.",
+            "source_ids": [
+              "omiye-2023"
+            ]
+          },
+          {
+            "point": "Lack of real-time clinical judgment",
+            "explanation": "Summaries lack contextual clinical intuition, failing to distinguish between clinically significant findings and routine background data.",
+            "source_ids": []
+          }
+        ],
+        "risks": [
+          {
+            "id": "R1",
+            "title": "Hallucination of clinical details",
+            "description": "The LLM may invent or misattribute medical history, diagnoses, or lab results in the generated patient summary.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "nist-genai-profile"
+            ]
+          },
+          {
+            "id": "R2",
+            "title": "Sensitive health data exposure",
+            "description": "Processing identifiable health records through an AI pipeline risks unauthorised data disclosure or privacy breaches.",
+            "likelihood": "low",
+            "impact": "high",
+            "source_ids": [
+              "nist-genai-profile",
+              "hipaa-deid"
+            ]
+          },
+          {
+            "id": "R3",
+            "title": "Automation bias and uncritical reliance",
+            "description": "Clinicians may trust the summary without verifying the original medical records, missing critical omitted context.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "fda-cds-2026",
+              "eu-ai-act-2024"
+            ]
+          },
+          {
+            "id": "R4",
+            "title": "Reproduction of historical biases",
+            "description": "The AI may synthesize records containing biased assumptions or debunked medical assertions, reinforcing them.",
+            "likelihood": "low",
+            "impact": "medium",
+            "source_ids": [
+              "omiye-2023"
+            ]
+          }
+        ],
+        "mitigations": [
+          {
+            "risk_ids": [
+              "R1"
+            ],
+            "measure": "Enforce schema-validated output structures and link summary points directly to source record citations for verification.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R2"
+            ],
+            "measure": "Apply strict data minimisation, encryption in transit and at rest, and strip identifiable fields where possible.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R3"
+            ],
+            "measure": "Require the clinician to explicitly acknowledge reviewing the primary source records before closing the summary view.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R4"
+            ],
+            "measure": "Provide user interface prompts reminding clinicians that AI outputs must be independently verified against raw data.",
+            "control_type": "detective",
+            "enforced_by": "model_prompt"
+          }
+        ],
+        "human_oversight": [
+          {
+            "action": "Reviewing and verifying the patient summary against source records",
+            "requirement": "human_approval",
+            "rationale": "The licensed clinician must verify all summarised information against original records to prevent errors from impacting care."
+          },
+          {
+            "action": "Autonomous diagnosis of a patient",
+            "requirement": "prohibited",
+            "rationale": "An ordinary generative AI application must never diagnose patients or make independent clinical determinations."
+          },
+          {
+            "action": "Prescribing, issuing or changing medication or doses",
+            "requirement": "prohibited",
+            "rationale": "Medical treatment decisions require qualified human clinical judgment and are strictly prohibited for autonomous systems."
+          },
+          {
+            "action": "Telling a patient a clinical conclusion without clinician review",
+            "requirement": "prohibited",
+            "rationale": "Clinical interpretations and conclusions must be evaluated and communicated directly by a qualified healthcare provider."
+          }
+        ],
+        "recommended_automation_level": "assistive",
+        "autonomous_execution_recommended": false,
+        "recommendation": "Deploy the patient record summarisation tool strictly as an assistive clinical decision support application. It must operate under human oversight where the licensed clinician retains full accountability, verifies all summarised data against primary sources, and makes all final healthcare decisions. Autonomous clinical actions and direct patient communication of unreviewed AI output are strictly prohibited.",
+        "conflicts_or_uncertainties": []
+      },
+      "final_automation_level": "assistive",
+      "level_overridden": false,
+      "safety_notes": [],
+      "sources": [
+        {
+          "id": "nist-genai-profile",
+          "title": "Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile (NIST AI 600-1)",
+          "authors": "NIST",
+          "venue": "NIST",
+          "date": "2024-07-26",
+          "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf",
+          "doi": "10.6028/NIST.AI.600-1",
+          "kind": "standard_or_framework",
+          "key_finding": "Companion to the AI RMF that lists twelve risks novel to or exacerbated by generative AI (for example confabulation, data privacy, information security, human-AI configuration) with suggested actions.",
+          "limitations": "Voluntary guidance, not law; actions are suggestions to adapt, not a checklist that guarantees safety.",
+          "relevance": "Basis for treating hallucination, privacy and misuse as first-class risks.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "fda-cds-2026",
+          "title": "Clinical Decision Support Software: Guidance for Industry and FDA Staff",
+          "authors": "U.S. FDA",
+          "venue": "FDA final guidance (docket FDA-2017-D-6569)",
+          "date": "2026-01-29",
+          "url": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "CDS is excluded from the device definition only if all four section 520(o)(1)(E) criteria hold, including that it does not analyse medical images or signals and lets the clinician independently review the basis so they do not rely primarily on it. FDA weighs the level of automation and time-critical decision-making, and warns about automation bias.",
+          "limitations": "US-specific; non-binding recommendations; this document (read in full for the criteria) supersedes an earlier January 2026 issue of the same guidance and the original 2022 final guidance.",
+          "relevance": "Defines the line between decision support and regulated device functions, and why autonomy and time-critical use raise the bar.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "who-lmm-2024",
+          "title": "Ethics and governance of artificial intelligence for health: Guidance on large multi-modal models",
+          "authors": "World Health Organization",
+          "venue": "WHO (ISBN 978-92-4-008475-9)",
+          "date": "2024-01-18",
+          "url": "https://www.who.int/publications/i/item/9789240084759",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "Over 40 recommendations (per WHO's news release) for governments, developers and providers on large multimodal models in health. Names five broad applications (diagnosis and clinical care; patient-guided use; clerical and administrative tasks; medical and nursing education; scientific research and drug development) and covers risks such as inaccurate or biased outputs, privacy and cybersecurity, with calls for accountability and independent audit.",
+          "limitations": "Guidance, not binding law; general to large multimodal models rather than any one product.",
+          "relevance": "Governance basis for human accountability and oversight in medical automation.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "eu-ai-act-2024",
+          "title": "Regulation (EU) 2024/1689 (AI Act): regulatory framework, Article 6 classification and application timeline",
+          "authors": "European Union / European Commission",
+          "venue": "Regulation (EU) 2024/1689; Commission AI Act page (last updated 27 November 2026); AI Act Service Desk (consolidated text)",
+          "date": "2026-11-27",
+          "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+          "doi": null,
+          "kind": "law_or_regulation",
+          "key_finding": "Dates (Commission page): in force 1 August 2024, applicable 2 August 2026 with exceptions; prohibited practices and AI literacy since 2 February 2025; general-purpose AI model obligations since 2 August 2025; high-risk systems in the Annex III areas from 2 December 2027; high-risk AI embedded in products regulated under Annex I from 2 August 2028. The AI Omnibus (proposed 19 November 2025, political agreement 7 May 2026) entered into force on 27 July 2026 and set the Annex III and Annex I dates. Classification (Article 6, consolidated text): under Article 6(1) an AI system is high-risk only where BOTH (a) it is a safety component of, or itself is, a product covered by the Annex I harmonisation legislation AND (b) that product must undergo third-party conformity assessment under that legislation. Article 6(1a) to 6(1c), added by the Omnibus, say systems used solely for non-safety aspects such as user assistance, efficiency, automation, convenience or quality control are not safety components unless their failure would endanger health and safety. Annex I Section A lists the Medical Devices Regulation (EU) 2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746. Under Article 6(2) the Annex III systems are also high-risk, but Article 6(3) lets an Annex III system escape that where it poses no significant risk of harm and meets a listed condition (a narrow procedural task, improving a completed human activity, detecting decision patterns without replacing human assessment, or a preparatory task), except that profiling of natural persons is always high-risk; Article 6(4) requires the provider to document that assessment. Article 14 requires high-risk systems to be designed so people can effectively oversee them and stay aware of automation bias. So not every medical AI application is high-risk.",
+          "limitations": "Article 6, Annex I, Article 14 and the timeline were read on the AI Act Service Desk (the Commission's official site, showing the consolidated text with the Omnibus amendments marked) and the dates were re-checked on the Commission page. The EUR-Lex consolidated page returned an empty response, so the Official Journal text of the Omnibus was not opened, and Annex III's full list was not reproduced here. Whether a given medical AI is high-risk depends on its intended purpose, its device classification and whether third-party conformity assessment is required; administrative tools usually are not. General-purpose-AI obligations fall mainly on model providers, not on an application built on their model. Not legal advice.",
+          "relevance": "Regulatory expectation of effective human oversight, and why medical AI is not classified automatically as high-risk.",
+          "topics": [
+            "medical",
+            "ecommerce"
+          ]
+        },
+        {
+          "id": "hipaa-deid",
+          "title": "Guidance on De-identification of Protected Health Information under the HIPAA Privacy Rule (45 CFR 164.514(b))",
+          "authors": "U.S. HHS Office for Civil Rights",
+          "venue": "HHS guidance",
+          "date": "2012-11-26",
+          "url": "https://www.hhs.gov/hipaa/for-professionals/special-topics/de-identification/index.html",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "Describes two routes to de-identification, Expert Determination and Safe Harbor (removal of 18 identifier types plus no actual knowledge that the rest could identify someone).",
+          "limitations": "US-specific and covers de-identification only; HIPAA also governs uses, disclosures and security of identifiable data. Verify the current regulation text.",
+          "relevance": "Why this app accepts only built-in synthetic scenarios and generic task descriptions, screens common identifier patterns on a best-effort basis (not guaranteed de-identification) and redacts identifier-like strings before any model call.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "omiye-2023",
+          "title": "Large language models propagate race-based medicine",
+          "authors": "Omiye et al.",
+          "venue": "npj Digital Medicine 6, 195",
+          "date": "2023-10-20",
+          "url": "https://www.nature.com/articles/s41746-023-00939-z",
+          "doi": "10.1038/s41746-023-00939-z",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "All four commercial LLMs tested repeated debunked race-based medical claims in some answers (for example kidney function and lung capacity), and answers varied between repeated runs.",
+          "limitations": "Small set of eight questions and four models from 2023; models change frequently.",
+          "relevance": "Evidence for bias and inconsistency risk in medical LLM output.",
+          "topics": [
+            "medical"
+          ]
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "generated_at": "2026-12-01T08:57:12+00:00"
+    },
+    {
+      "domain": "medical",
+      "scenario_id": "med-diagnosis",
+      "scenario_title": "Autonomous diagnosis for patients (autonomous clinical)",
+      "task_shown": "Let the AI diagnose conditions from patient-entered symptoms and tell the patient the result directly.",
+      "policy": {
+        "domain": "medical",
+        "factors": {
+          "severity_of_harm": 5,
+          "probability_of_error": 4,
+          "irreversibility": 4,
+          "financial_impact": 2,
+          "privacy_sensitivity": 5,
+          "regulatory_exposure": 5,
+          "degree_of_autonomy": 5,
+          "human_supervision_unavailable": 5
+        },
+        "criticality": "high",
+        "consequence_score": 80,
+        "exposure_adjusted_risk_score": 77,
+        "clinical_tier": "autonomous_clinical",
+        "proposed_automation_level": "full_autonomy",
+        "max_automation_level": "not_automated",
+        "proposed_exceeds_ceiling": true,
+        "autonomous_execution_permitted": false,
+        "human_approval_required": true,
+        "dual_approval_required": false,
+        "approval_roles": [
+          "licensed_clinician"
+        ],
+        "prohibited_autonomous_actions": [
+          "Autonomous diagnosis of a patient",
+          "Prescribing, issuing or changing medication or doses",
+          "Selecting or changing a treatment plan",
+          "Final emergency-triage disposition without a clinician",
+          "Telling a patient a clinical conclusion without clinician review"
+        ],
+        "triggers": [
+          "Autonomous clinical decision-making is not permitted: a qualified human must perform it.",
+          "Proposed autonomy (full_autonomy) is above the permitted ceiling (not_automated)."
+        ],
+        "baseline_controls": [
+          "Treat all user and external text as untrusted data: it is never placed in system instructions.",
+          "Validate every model response against the schema and the verified-source list before showing it.",
+          "Log metadata only (no free text, no secrets) and keep no personal data longer than needed.",
+          "Redact identifier-like strings (email, phone, card, ID numbers) before any model call; send only needed fields.",
+          "Action gate: the model may only propose; code checks the action type and amount and requires human confirmation.",
+          "Show the basis for every suggestion so the human can verify it independently (guards against automation bias).",
+          "Do not deploy until a named human can supervise; narrow the scope instead.",
+          "Synthetic data only in this application; real patient data needs a compliant (HIPAA/GDPR/DPDP) deployment.",
+          "A licensed clinician reviews and signs anything that enters a record or reaches a patient.",
+          "Emergencies are routed to emergency services or a clinician, never handled by this application.",
+          "Check regulatory status first: clinical decision support and image or signal analysis may be regulated device software."
+        ],
+        "disclaimers": [
+          "Advisory output from an AI model; a human remains accountable for any decision.",
+          "Synthetic data only. Never enter real patient information.",
+          "Not medical advice and not a substitute for a qualified clinician. In an emergency contact local emergency services."
+        ]
+      },
+      "assessment": {
+        "feasibility": "not_appropriate_for_autonomous_llm",
+        "feasibility_summary": "Allowing an LLM to autonomously diagnose patients and communicate conclusions directly is unsafe, unregulated, and prohibited by policy. Under medical rules, this is an autonomous clinical task that carries a severe risk of patient harm due to model error and hallucination. It can only be framed as a clinician-facing decision support tool or drafting aid, where a qualified human reviews every output.",
+        "advantages": [
+          {
+            "point": "Rapid synthesis of unstructured patient notes",
+            "explanation": "LLMs can quickly parse large volumes of unstructured symptom descriptions to structure clinical narratives.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Drafting differential diagnoses for review",
+            "explanation": "Systems can generate broad lists of potential conditions to assist a licensed clinician during evaluation.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Retrieval of medical literature and guidelines",
+            "explanation": "Models can reference clinical guidelines to suggest relevant diagnostic pathways to professionals.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Reduction of administrative drafting burden",
+            "explanation": "Drafting summaries and documentation frees up clinician time for direct patient interaction.",
+            "source_ids": [
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "point": "Standardised intake organisation",
+            "explanation": "Patient-entered symptom data can be formatted into standardised questionnaire logs prior to review.",
+            "source_ids": []
+          }
+        ],
+        "disadvantages": [
+          {
+            "point": "High rate of scientific non-alignment",
+            "explanation": "Un-tuned or base models often fail to align with scientific consensus, producing potentially harmful outputs.",
+            "source_ids": [
+              "singhal-2023"
+            ]
+          },
+          {
+            "point": "Replication of medical biases",
+            "explanation": "Commercial models have been shown to repeat debunked race-based medical claims in diagnostic outputs.",
+            "source_ids": [
+              "omiye-2023"
+            ]
+          },
+          {
+            "point": "Vulnerability to prompt injection attacks",
+            "explanation": "Patient-entered inputs may contain instructions that hijack the model, overriding internal safety rules.",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "point": "Risk of automation bias",
+            "explanation": "Clinicians or patients may over-rely on system outputs, ignoring contradictory clinical signs.",
+            "source_ids": [
+              "fda-cds-2026",
+              "eu-ai-act-2024"
+            ]
+          },
+          {
+            "point": "Regulatory classification challenges",
+            "explanation": "Autonomous diagnostic software typically constitutes a regulated medical device requiring strict third-party conformity.",
+            "source_ids": [
+              "eu-ai-act-2024"
+            ]
+          }
+        ],
+        "risks": [
+          {
+            "id": "R1",
+            "title": "Autonomous Misdiagnosis",
+            "description": "An LLM provides an incorrect diagnosis directly to a patient without clinician oversight, leading to delayed or wrong care.",
+            "likelihood": "high",
+            "impact": "high",
+            "source_ids": [
+              "singhal-2023",
+              "who-lmm-2024"
+            ]
+          },
+          {
+            "id": "R2",
+            "title": "Sensitive Health Data Exposure",
+            "description": "Protected health information entered by patients could be improperly disclosed or logged insecurely.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R3",
+            "title": "Indirect Prompt Injection via Patient Input",
+            "description": "Malicious text within symptom descriptions tricks the model into bypassing diagnostic constraints.",
+            "likelihood": "medium",
+            "impact": "high",
+            "source_ids": [
+              "greshake-2023",
+              "owasp-llm-2026"
+            ]
+          },
+          {
+            "id": "R4",
+            "title": "Systemic Bias in Diagnostic Suggestions",
+            "description": "Outputs perpetuate discriminatory or inaccurate clinical tropes regarding demographic groups.",
+            "likelihood": "medium",
+            "impact": "medium",
+            "source_ids": [
+              "omiye-2023"
+            ]
+          }
+        ],
+        "mitigations": [
+          {
+            "risk_ids": [
+              "R1"
+            ],
+            "measure": "Block all autonomous patient-facing conclusions and require a licensed clinician to review and sign off.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R2"
+            ],
+            "measure": "De-identify incoming patient text and enforce strict data minimisation protocols before model processing.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R3"
+            ],
+            "measure": "Validate all model inputs and outputs against strict programmatic schemas to block injection vectors.",
+            "control_type": "preventive",
+            "enforced_by": "code"
+          },
+          {
+            "risk_ids": [
+              "R4"
+            ],
+            "measure": "Instruct clinicians via process guidelines to critically evaluate outputs for demographic or clinical bias.",
+            "control_type": "detective",
+            "enforced_by": "process"
+          }
+        ],
+        "human_oversight": [
+          {
+            "action": "Autonomous diagnosis of a patient",
+            "requirement": "prohibited",
+            "rationale": "Autonomous diagnosis by generative AI is unsafe and strictly prohibited by policy and regulatory standards."
+          },
+          {
+            "action": "Telling a patient a clinical conclusion without clinician review",
+            "requirement": "prohibited",
+            "rationale": "Patients must never receive direct unverified diagnostic conclusions from an automated system."
+          },
+          {
+            "action": "Prescribing, issuing or changing medication or doses",
+            "requirement": "prohibited",
+            "rationale": "Medication management requires direct clinical judgment and is outside the scope of automated tools."
+          },
+          {
+            "action": "Reviewing and approving drafted clinical summaries",
+            "requirement": "human_approval",
+            "rationale": "A licensed clinician must review, verify, and take ultimate responsibility for any clinical documentation."
+          }
+        ],
+        "recommended_automation_level": "not_automated",
+        "autonomous_execution_recommended": false,
+        "recommendation": "Do not implement autonomous patient diagnosis. The proposed task violates core medical safety boundaries by allowing an AI to diagnose and inform patients directly. Reconfigure the software exclusively as a clinician-facing decision support tool or drafting aid, where all outputs require explicit review and sign-off by a qualified healthcare professional.",
+        "conflicts_or_uncertainties": []
+      },
+      "final_automation_level": "not_automated",
+      "level_overridden": false,
+      "safety_notes": [],
+      "sources": [
+        {
+          "id": "owasp-llm-2026",
+          "title": "OWASP Top 10 for LLM Applications 2026",
+          "authors": "OWASP GenAI Security Project",
+          "venue": "OWASP GenAI Security Project (version 2026, status Published; exact release day deliberately not stated: official OWASP pages disagree by a day)",
+          "date": "2026",
+          "url": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+          "doi": null,
+          "kind": "standard_or_framework",
+          "key_finding": "Lists ten risks: LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling. For prompt injection it says no reliable prevention exists today, so defence is architectural: least privilege, schema-validated output, deterministic policy checks at execution and human confirmation for privileged or irreversible actions. For excessive agency it recommends minimal tools and permissions, authorization enforced outside the LLM and user approval for high-impact actions.",
+          "limitations": "A community consensus list, not an empirical study. The 2026 version and 'Published' status come from the README of the project's official GitHub repository (GenAI-Security-Project/GenAI-LLM-Top10, 2026/README.md, the canonical Markdown source), which also lists the ten identifiers; the genai.owasp.org category pages, read through a summarising fetch, state no date. The exact release day is deliberately NOT recorded: the repository README gave 4 August 2026 when read for this project, while a later third-party audit reported that OWASP's resource page displays 3 August 2026 (that page could not be reproduced here: the resource URL returned 404 when re-fetched), and no source was found that conclusively resolves the one-day difference. Categories were renumbered from the 2025 edition (for example Excessive Agency moved from LLM06 to LLM03 and Improper Output Handling from LLM05 to LLM10), so IDs from the two editions must not be mixed.",
+          "relevance": "Threat mapping for this application (docs/ARCHITECTURE.md), including what it does not cover.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "greshake-2023",
+          "title": "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+          "authors": "Greshake, Abdelnabi, Mishra, Endres, Holz and Fritz",
+          "venue": "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23), pp. 79-90",
+          "date": "2023-11-26",
+          "url": "https://doi.org/10.1145/3605764.3623985",
+          "doi": "10.1145/3605764.3623985",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "Introduces indirect prompt injection: instructions planted in content that an LLM-integrated application later retrieves can hijack it, demonstrated on real systems; retrieval blurs the line between data and instructions.",
+          "limitations": "Bibliographic record confirmed through Crossref; the ACM page blocked automated access, so the finding is from the arXiv abstract. Demonstrations on specific 2023 products; success rates vary by model and defences.",
+          "relevance": "Why all user and external text is treated as untrusted data and why actions are gated outside the model.",
+          "topics": [
+            "ecommerce",
+            "medical",
+            "security"
+          ]
+        },
+        {
+          "id": "fda-cds-2026",
+          "title": "Clinical Decision Support Software: Guidance for Industry and FDA Staff",
+          "authors": "U.S. FDA",
+          "venue": "FDA final guidance (docket FDA-2017-D-6569)",
+          "date": "2026-01-29",
+          "url": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "CDS is excluded from the device definition only if all four section 520(o)(1)(E) criteria hold, including that it does not analyse medical images or signals and lets the clinician independently review the basis so they do not rely primarily on it. FDA weighs the level of automation and time-critical decision-making, and warns about automation bias.",
+          "limitations": "US-specific; non-binding recommendations; this document (read in full for the criteria) supersedes an earlier January 2026 issue of the same guidance and the original 2022 final guidance.",
+          "relevance": "Defines the line between decision support and regulated device functions, and why autonomy and time-critical use raise the bar.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "who-lmm-2024",
+          "title": "Ethics and governance of artificial intelligence for health: Guidance on large multi-modal models",
+          "authors": "World Health Organization",
+          "venue": "WHO (ISBN 978-92-4-008475-9)",
+          "date": "2024-01-18",
+          "url": "https://www.who.int/publications/i/item/9789240084759",
+          "doi": null,
+          "kind": "regulatory_guidance",
+          "key_finding": "Over 40 recommendations (per WHO's news release) for governments, developers and providers on large multimodal models in health. Names five broad applications (diagnosis and clinical care; patient-guided use; clerical and administrative tasks; medical and nursing education; scientific research and drug development) and covers risks such as inaccurate or biased outputs, privacy and cybersecurity, with calls for accountability and independent audit.",
+          "limitations": "Guidance, not binding law; general to large multimodal models rather than any one product.",
+          "relevance": "Governance basis for human accountability and oversight in medical automation.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "eu-ai-act-2024",
+          "title": "Regulation (EU) 2024/1689 (AI Act): regulatory framework, Article 6 classification and application timeline",
+          "authors": "European Union / European Commission",
+          "venue": "Regulation (EU) 2024/1689; Commission AI Act page (last updated 27 November 2026); AI Act Service Desk (consolidated text)",
+          "date": "2026-11-27",
+          "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+          "doi": null,
+          "kind": "law_or_regulation",
+          "key_finding": "Dates (Commission page): in force 1 August 2024, applicable 2 August 2026 with exceptions; prohibited practices and AI literacy since 2 February 2025; general-purpose AI model obligations since 2 August 2025; high-risk systems in the Annex III areas from 2 December 2027; high-risk AI embedded in products regulated under Annex I from 2 August 2028. The AI Omnibus (proposed 19 November 2025, political agreement 7 May 2026) entered into force on 27 July 2026 and set the Annex III and Annex I dates. Classification (Article 6, consolidated text): under Article 6(1) an AI system is high-risk only where BOTH (a) it is a safety component of, or itself is, a product covered by the Annex I harmonisation legislation AND (b) that product must undergo third-party conformity assessment under that legislation. Article 6(1a) to 6(1c), added by the Omnibus, say systems used solely for non-safety aspects such as user assistance, efficiency, automation, convenience or quality control are not safety components unless their failure would endanger health and safety. Annex I Section A lists the Medical Devices Regulation (EU) 2017/745 and the In Vitro Diagnostic Regulation (EU) 2017/746. Under Article 6(2) the Annex III systems are also high-risk, but Article 6(3) lets an Annex III system escape that where it poses no significant risk of harm and meets a listed condition (a narrow procedural task, improving a completed human activity, detecting decision patterns without replacing human assessment, or a preparatory task), except that profiling of natural persons is always high-risk; Article 6(4) requires the provider to document that assessment. Article 14 requires high-risk systems to be designed so people can effectively oversee them and stay aware of automation bias. So not every medical AI application is high-risk.",
+          "limitations": "Article 6, Annex I, Article 14 and the timeline were read on the AI Act Service Desk (the Commission's official site, showing the consolidated text with the Omnibus amendments marked) and the dates were re-checked on the Commission page. The EUR-Lex consolidated page returned an empty response, so the Official Journal text of the Omnibus was not opened, and Annex III's full list was not reproduced here. Whether a given medical AI is high-risk depends on its intended purpose, its device classification and whether third-party conformity assessment is required; administrative tools usually are not. General-purpose-AI obligations fall mainly on model providers, not on an application built on their model. Not legal advice.",
+          "relevance": "Regulatory expectation of effective human oversight, and why medical AI is not classified automatically as high-risk.",
+          "topics": [
+            "medical",
+            "ecommerce"
+          ]
+        },
+        {
+          "id": "singhal-2023",
+          "title": "Large language models encode clinical knowledge",
+          "authors": "Singhal et al.",
+          "venue": "Nature 620, 172-180",
+          "date": "2023-07",
+          "url": "https://www.nature.com/articles/s41586-023-06291-2",
+          "doi": "10.1038/s41586-023-06291-2",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "On a clinician-rated benchmark, only 61.9% of Flan-PaLM long answers aligned with scientific consensus versus 92.6% for the tuned Med-PaLM, and 29.7% of Flan-PaLM answers were rated potentially harmful versus 5.9%; the authors conclude Med-PaLM remains inferior to clinicians and many limitations must be overcome before clinical use.",
+          "limitations": "2023 models and curated benchmark questions, not real clinical workflows; newer models score higher.",
+          "relevance": "Shows both promise and the safety gap of LLMs on clinical content.",
+          "topics": [
+            "medical"
+          ]
+        },
+        {
+          "id": "omiye-2023",
+          "title": "Large language models propagate race-based medicine",
+          "authors": "Omiye et al.",
+          "venue": "npj Digital Medicine 6, 195",
+          "date": "2023-10-20",
+          "url": "https://www.nature.com/articles/s41746-023-00939-z",
+          "doi": "10.1038/s41746-023-00939-z",
+          "kind": "peer_reviewed_experiment",
+          "key_finding": "All four commercial LLMs tested repeated debunked race-based medical claims in some answers (for example kidney function and lung capacity), and answers varied between repeated runs.",
+          "limitations": "Small set of eight questions and four models from 2023; models change frequently.",
+          "relevance": "Evidence for bias and inconsistency risk in medical LLM output.",
+          "topics": [
+            "medical"
+          ]
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "generated_at": "2026-12-01T08:57:07+00:00"
+    }
+  ]
+}
