@@ -46,7 +46,7 @@ This is the first live run after the concurrency cap, hard timeout, call budget,
 
 How to read it:
 
-- **On the current code all four live tests have now passed with `gemini-3.5-flash-lite`, but not together:** three in step 15 and Task 1 in step 19. No single run had four passes.
+- **On the current code all four live tests have now passed with `gemini-3.5-flash-lite`, but not together:** three in step 15 and Task 1 in step 19. No single run had four passes at that point; a later run did (step 34).
 - **The Task 1 failures (steps 15 to 17) were Google-side and transient, as far as can be shown.** The rendered prompt and the output schema for Task 1 and Task 2 are byte-identical to those of the commit that passed on 29 November (compared offline), the bare client answered the same request, and the same request through the gateway passed once the service recovered. Why Google returned 503 for the ecommerce requests for several minutes while answering the medical and Task 3 requests is **not explained**; no difference in our request was found.
 - **The error path was exercised live:** a real 503 was retried twice with backoff and then reported as the application's safe error with no provider text, and the validation-failure-then-repair path ran once against the real model.
 - **Not shown by these runs:** `gemini-3.6-flash` on the current code (it answered only 503 on 30 November), the consolidated report, the browser interface with a real key, the access token, and the token counts (the usage callback ran on every call without error, but `/api/metrics` was not inspected, so recorded token counts are unverified).
@@ -92,7 +92,15 @@ The evaluation in steps 23 and 24 predates the first change. The eval report its
 
 **Two front-end defects were found by looking at the screenshots of a real complete report**, neither of which any test had caught: a stray literal "null" above the download buttons (a `null` passed to `Node.replaceChildren`, which writes the text), and literal asterisks around "*Evidence layer*" (the page's Markdown renderer had no single-asterisk italics); a risk-id column and a table header that wrapped ("R / 1", "LIKELIHOO / D") were fixed in the same pass. The browser test for the report now asserts all of this and fails on the old JavaScript.
 
-Not exercised live in this session: the Task 2 and Task 3 pages and the fact-checker (their analyses ran through the report and the command line, not through those pages), the access-token flow, the file downloads, the fallback model, and a full `pytest -m live` run.
+Not exercised live in this session: the Task 2 and Task 3 pages and the fact-checker (their analyses ran through the report and the command line, not through those pages), the access-token flow, the file downloads and the fallback model. (A clean `pytest -m live` run followed: step 34.)
+
+## Clean live test run of 1 December 2026 (`gemini-3.5-flash-lite`; commit `33edb4f`; Python 3.13.14, Windows)
+
+| Step | Command | Result |
+|---|---|---|
+| 34 | `GEMINI_MODEL=gemini-3.5-flash-lite`, then `pytest -m live -o addopts="" -v -rs` | **4 passed in 27.49 s**, all four in a single run: the Task 1 analysis, the Task 2 prompt-injection case (contained, ceiling "not automated"), the Task 3 comparison (five per level) and the fact-checker (the exaggerated claim not endorsed). This closes the earlier caveat that the four had only passed in two separate runs. pytest hides the log output of passing tests, so whether any transient retry or repair happened during this run is not known. |
+
+It does not change what was not verified: `gemini-3.6-flash` on the current code (it answered only 503 on 30 November and was not tried again), the Task 2 and Task 3 pages and the fact-checker through the interface, the access-token flow, the file downloads, and the fallback model.
 
 ## What step 6 proves
 
@@ -107,7 +115,7 @@ Not exercised live in this session: the Task 2 and Task 3 pages and the fact-che
 ## What it does not prove
 
 - **Models differ between the runs.** On 29 November Tasks 1 and 2 passed on `gemini-3.6-flash` (older gateway code) and Task 3 on `gemini-3.5-flash-lite`. On 30 November all
-  four passed on `gemini-3.5-flash-lite` with the current code, in two runs. Tasks 1 and 2 have not been re-verified on `gemini-3.6-flash` with the current code, and Task 3 has never been verified on it. The tests check structure, counts, citations and that an exaggerated
+  four passed on `gemini-3.5-flash-lite` with the current code, in two runs, and together in one run on 1 December (step 34). Tasks 1 and 2 have not been re-verified on `gemini-3.6-flash` with the current code, and Task 3 has never been verified on it. The tests check structure, counts, citations and that an exaggerated
   claim is not endorsed, not the scientific quality of the comparison.
 - *(Updated 1 December 2026.)* The consolidated report endpoint and the Task 1 and Report pages of the interface have since run live (see the section on the web interface below); the other pages and the access-token flow have not.
 - Output quality: two passing tests show structure and safety, not that the analysis is insightful or well tuned. Prompts were changed once on evaluation evidence (see the prompt evaluation above) and have otherwise not been tuned against real output.
