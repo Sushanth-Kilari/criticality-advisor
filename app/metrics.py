@@ -23,6 +23,7 @@ COUNTERS = frozenset(
         "gemini_calls_total",
         "gemini_call_errors_total",
         "gemini_retries_total",
+        "gemini_fallback_total",
         "gemini_timeouts_total",
         "gemini_budget_rejections_total",
         "auth_rejections_total",

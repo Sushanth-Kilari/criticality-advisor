@@ -273,12 +273,16 @@ class GeminiGateway:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         metrics: Metrics | None = None,
         budget: CallBudget | None = None,
+        fallback_factory: Callable[[], BaseChatModel] | None = None,
     ) -> None:
         self._settings = settings
         self._sleep = sleep
         self._model_factory = model_factory or self._default_factory
+        self._fallback_factory = fallback_factory or self._default_fallback_factory
         self._model: BaseChatModel | None = None  # created once, reused for every request
+        self._fallback: BaseChatModel | None = None  # created only if a fallback is ever needed
         self._structured: dict[type[BaseModel], Any] = {}
+        self._fallback_structured: dict[type[BaseModel], Any] = {}
         self._metrics = metrics or default_metrics
         self._usage = _UsageCallback(self._metrics)
         self._budget = budget or CallBudget(settings.gemini_max_calls_per_hour, metrics=self._metrics)
@@ -300,12 +304,25 @@ class GeminiGateway:
         k = self._settings.gemini_api_key
         return (k.get_secret_value(),) if k else ()
 
+    @property
+    def fallback_model_name(self) -> str | None:
+        return self._settings.gemini_fallback_model
+
     def _default_factory(self) -> BaseChatModel:
+        return self._build_client(self._settings.gemini_model)
+
+    def _default_fallback_factory(self) -> BaseChatModel:
+        name = self._settings.gemini_fallback_model
+        if not name:  # unreachable while ainvoke_structured only asks when one is configured; fail loudly rather than use the wrong model
+            raise ConfigurationError()
+        return self._build_client(name)
+
+    def _build_client(self, model_name: str) -> BaseChatModel:
         from langchain_google_genai import ChatGoogleGenerativeAI  # imported lazily: keeps startup and tests light
 
         s = self._settings
         kwargs: dict[str, Any] = {
-            "model": s.gemini_model,
+            "model": model_name,
             "api_key": SecretStr(s.gemini_api_key.get_secret_value()) if s.gemini_api_key else None,
             "timeout": s.gemini_timeout_seconds,
             "max_retries": 0,  # retries are handled once, here, with backoff and jitter
@@ -328,6 +345,13 @@ class GeminiGateway:
             # `gemini_json_schema` and `ainvoke_structured`, which validates the returned dict against the full class).
             self._structured[schema] = self._get_model().with_structured_output(gemini_json_schema(schema), method="json_schema")
         return self._structured[schema]
+
+    def _fallback_structured_for(self, schema: type[T]) -> Any:
+        if schema not in self._fallback_structured:
+            if self._fallback is None:
+                self._fallback = self._fallback_factory()
+            self._fallback_structured[schema] = self._fallback.with_structured_output(gemini_json_schema(schema), method="json_schema")
+        return self._fallback_structured[schema]
 
     async def _attempt(self, chain: Any, variables: dict[str, Any]) -> Any:
         """ONE call to Gemini: wait for a free slot, call under a hard timeout, record what happened. No retry logic here."""
@@ -352,8 +376,8 @@ class GeminiGateway:
                 self._metrics.inc("gemini_calls_total")
                 self._metrics.observe("gemini_call_seconds", time.perf_counter() - started)
 
-    async def ainvoke_structured(self, prompt: ChatPromptTemplate, variables: dict[str, Any], schema: type[T]) -> T:
-        chain = prompt | self._structured_for(schema)  # LCEL: template -> Gemini (schema-constrained)
+    def _retrying(self) -> AsyncRetrying:
+        """The one retry policy: transient faults only, exponential backoff with jitter, a hard attempt limit."""
 
         def before_sleep(rs: Any) -> None:
             self._metrics.inc("gemini_retries_total")
@@ -364,7 +388,7 @@ class GeminiGateway:
                 describe_failure(rs.outcome.exception(), *self._secrets()),
             )
 
-        retrying = AsyncRetrying(
+        return AsyncRetrying(
             stop=stop_after_attempt(self._settings.gemini_max_attempts),
             wait=wait_exponential_jitter(initial=1.0, max=15.0, jitter=1.0),
             retry=retry_if_exception(is_transient),
@@ -372,21 +396,47 @@ class GeminiGateway:
             sleep=self._sleep,
             before_sleep=before_sleep,
         )
+
+    def _fail(self, exc: BaseException) -> AdvisorError:
+        """The provider boundary: every failure becomes a safe AdvisorError, details only in the log."""
+        err = translate_error(exc, *self._secrets())
+        log.error("Gemini call failed (%s): %s", err.code, describe_failure(exc, *self._secrets()))
+        return err
+
+    async def ainvoke_structured(self, prompt: ChatPromptTemplate, variables: dict[str, Any], schema: type[T]) -> T:
+        model_used = self.model_name
+        chain = prompt | self._structured_for(schema)  # LCEL: template -> Gemini (schema-constrained)
         try:
-            result = await retrying(self._attempt, chain, variables)
-        except Exception as exc:  # noqa: BLE001 - the provider boundary: every failure becomes a safe AdvisorError, details only in the log
-            err = translate_error(exc, *self._secrets())
-            log.error("Gemini call failed (%s): %s", err.code, describe_failure(exc, *self._secrets()))
-            raise err from None
+            result = await self._retrying()(self._attempt, chain, variables)
+        except Exception as exc:  # noqa: BLE001 - the provider boundary, see _fail
+            fallback = self.fallback_model_name
+            # A second model is tried only when one is configured AND the primary failed on a transient fault after using its retries.
+            # A permanent error (bad key, bad request, unknown model, invalid output) or one of our own refusals (a spent call budget) is
+            # never a reason to switch: another model would fail the same way, or it would sidestep a limit that was meant to hold.
+            if fallback is None or not is_transient(exc):
+                raise self._fail(exc) from None
+            self._metrics.inc("gemini_fallback_total")
+            log.warning(
+                "model %s still failing after its retries (%s); trying the fallback model %s",
+                model_used,
+                describe_failure(exc, *self._secrets()),
+                fallback,
+            )
+            model_used = fallback
+            try:
+                result = await self._retrying()(self._attempt, prompt | self._fallback_structured_for(schema), variables)
+            except Exception as fallback_exc:  # noqa: BLE001 - same boundary: nothing raw reaches the caller
+                raise self._fail(fallback_exc) from None
         if result is None:  # LangChain can return None on a malformed tool call; never accept silently
             err = OutputValidationError()
             err.detail = "The model returned no structured object."
             raise err
         if isinstance(result, dict):
             try:
-                return schema.model_validate(result)
+                result = schema.model_validate(result)
             except ValidationError as exc:
                 raise translate_error(exc, *self._secrets()) from None
         if not isinstance(result, schema):
             raise OutputValidationError()
+        result._model_used = model_used  # type: ignore[attr-defined]  # recorded so every result can say which model answered
         return result

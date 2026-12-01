@@ -151,6 +151,33 @@ def test_the_documents_state_the_test_counts_with_the_right_word_for_the_live_te
     assert "deselected" in README
 
 
+def test_the_command_line_the_fallback_model_and_the_prompt_notes_are_documented_honestly():
+    deployment = " ".join((ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8").split())
+    design = (ROOT / "docs" / "PROMPT_DESIGN.md").read_text(encoding="utf-8")
+    assert "python -m app --task all" in README and "has no mock mode" in README and "writes nothing" in README
+    assert "GEMINI_FALLBACK_MODEL" in README and "GEMINI_FALLBACK_MODEL" in deployment
+    assert "not yet exercised against the real API" in README, "the fallback has not run live: the README must say so until it has"
+    assert "docs/PROMPT_DESIGN.md" in README
+    for heading in ("## 1. Principle", "## 2. Structure", "## 4. Structured output", "## 6. What is not claimed"):
+        assert heading in design, heading
+    assert "**not been tuned against real model output.**" in design.replace("\n", " ")
+
+
+def test_security_md_states_the_controls_and_the_limits_and_points_at_real_files():
+    text = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    flat = " ".join(text.split())
+    assert "not a production service" in flat and "No user authentication" in flat and "off by default" in flat
+    for target in (
+        "docs/ENGINEERING_QUALITY.md",
+        "docs/ARCHITECTURE.md",
+        "docs/DEPLOYMENT.md",
+        "docs/PROMPT_DESIGN.md",
+        "app/main.py",
+    ):
+        assert (ROOT / target).exists(), target
+    assert "Report a vulnerability" in text
+
+
 def test_the_cors_and_rate_limiter_changes_are_documented_with_their_trade_offs():
     deployment = " ".join((ROOT / "docs" / "DEPLOYMENT.md").read_text(encoding="utf-8").split())
     quality = " ".join((ROOT / "docs" / "ENGINEERING_QUALITY.md").read_text(encoding="utf-8").split())

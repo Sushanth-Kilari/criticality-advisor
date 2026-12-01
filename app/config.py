@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
@@ -13,6 +14,10 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"))
     gemini_model: str = Field(default="gemini-3.6-flash", validation_alias="GEMINI_MODEL")
+    # Optional second model, off by default. It is tried ONLY after the primary model has used up its retries on a transient fault (429, 5xx,
+    # timeout, connection failure). It is never used for a permanent error (bad key, bad request, unknown model) or for our own refusals (a spent
+    # call budget), and its calls count against the same budget, concurrency cap and end-to-end deadline. Every result names the model that answered.
+    gemini_fallback_model: str | None = Field(default=None, validation_alias="GEMINI_FALLBACK_MODEL")
     gemini_temperature: float | None = Field(default=None, ge=0, le=2)
     gemini_timeout_seconds: float = Field(default=90, gt=0, le=300)
     gemini_max_attempts: int = Field(default=3, ge=1, le=6)
@@ -46,6 +51,25 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_token_means_unset(cls, value):
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("gemini_fallback_model", mode="before")
+    @classmethod
+    def _blank_fallback_means_off(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @model_validator(mode="after")
+    def _fallback_is_a_different_valid_model(self) -> Settings:
+        fallback = self.gemini_fallback_model
+        if fallback is None:
+            return self
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{1,80}", fallback):
+            raise ValueError("GEMINI_FALLBACK_MODEL is not a plausible model id (letters, digits, '.', '_', '-', '/')")
+        if fallback.lower() == self.gemini_model.strip().lower():
+            raise ValueError("GEMINI_FALLBACK_MODEL must differ from GEMINI_MODEL, or it would only repeat the same failing model")
+        return self
 
     @model_validator(mode="after")
     def _token_is_not_trivially_guessable(self) -> Settings:

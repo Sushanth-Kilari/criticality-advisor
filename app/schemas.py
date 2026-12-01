@@ -12,7 +12,7 @@ import re
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from app.sources import Source, unknown_source_ids
 
@@ -174,6 +174,9 @@ Feasibility = Literal[
 
 
 class DomainAssessmentLLM(BaseModel):
+    # Which model produced this reply (set by the gateway after validation; never part of the schema sent to Gemini or of any response body).
+    _model_used: str | None = PrivateAttr(default=None)
+
     feasibility: Feasibility
     feasibility_summary: str = Field(min_length=30, max_length=600)
     advantages: list[ProCon] = Field(min_length=5, max_length=5)
@@ -236,6 +239,8 @@ class QuantumComparison(BaseModel):
 
 
 class QuantumLevelLLM(BaseModel):
+    _model_used: str | None = PrivateAttr(default=None)  # see DomainAssessmentLLM
+
     comparisons: list[QuantumComparison] = Field(min_length=5, max_length=5)
     better_today: Literal["classical", "quantum", "neither_proven"]
     useful_today_classical: str = Field(min_length=20, max_length=320)
@@ -259,6 +264,8 @@ class QuantumLevelLLM(BaseModel):
 
 
 class QuantumAnswerLLM(BaseModel):
+    _model_used: str | None = PrivateAttr(default=None)  # see DomainAssessmentLLM
+
     answer: str = Field(min_length=30, max_length=1200)
     claim_assessment: Literal["accurate", "partly_accurate", "misleading_or_exaggerated", "unanswerable"]
     corrections: list[str] = Field(max_length=4, description="Specific corrections to exaggerated claims in the question")

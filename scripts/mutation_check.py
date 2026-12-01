@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS = [
     "tests/test_classify_failclosed.py",
     "tests/test_access_token.py",
+    "tests/test_model_fallback.py",
     "tests/test_cors_and_token.py",
     "tests/test_rate_limiter_bounds.py",
     "tests/test_call_budget.py",

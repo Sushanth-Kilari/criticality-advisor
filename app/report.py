@@ -164,6 +164,49 @@ LIMITATIONS = [
 ]
 
 
+_HOW_TO_READ = (
+    "> **How to read this report.** *Evidence layer* items are computed by application code or cite the verified source "
+    "registry. *Model analysis* is Gemini's structured, validated explanation. *Recommendation* is opinion. "
+    "Nothing here is medical, legal or financial advice."
+)
+
+
+def build_task_report(
+    number: int,
+    heading: str,
+    domain_results: Sequence[DomainAssessmentResult] = (),
+    quantum: QuantumResult | None = None,
+    *,
+    generated: str,
+    prompt_version: str,
+) -> str:
+    """The Markdown for ONE assignment task, as the command line writes it to outputs/. Same sections, escaping and citation
+    rules as the consolidated report; the header says which model produced it and with which prompt version."""
+    results = list(domain_results)
+    ids: set[str] = set()
+    for r in results:
+        ids |= {s.id for s in r.sources}
+    if quantum:
+        ids |= {s.id for lv in quantum.levels for s in lv.sources}
+    model = quantum.model if quantum else (results[0].model if results else "unavailable")
+    lines = [
+        f"# Task {number}: {heading}",
+        "",
+        f"Generated {generated} · model `{e(model)}` · prompt version `{e(prompt_version)}` · synthetic data only · AI-generated, human review required",
+        "",
+        _HOW_TO_READ,
+        "",
+        *(_quantum_section(quantum) if quantum else []),
+        *[line for r in results for line in _domain_section(number, r.scenario_title, r)],
+        *_references(resolve(ids)),
+        "## Evidence limitations and assumptions",
+        "",
+        *[f"- {x}" for x in LIMITATIONS],
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def _missing_section(num: int, heading: str, failure: FailedSection | None) -> list[str]:
     reason = (
         f" (error code `{failure.code}`; {'retry is likely to work' if failure.retryable else 'retrying will not help until the cause is fixed'})"
@@ -209,9 +252,7 @@ def build_report(
             if failures
             else []
         ),
-        "> **How to read this report.** *Evidence layer* items are computed by application code or cite the verified source "
-        "registry. *Model analysis* is Gemini's structured, validated explanation. *Recommendation* is opinion. "
-        "Nothing here is medical, legal or financial advice.",
+        _HOW_TO_READ,
         "",
         *(
             _domain_section(1, "Medium-criticality automation (e-commerce)", ecom)

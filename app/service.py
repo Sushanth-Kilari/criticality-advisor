@@ -106,7 +106,8 @@ class AdvisorService:
         self._gw = gateway
         self._settings = settings
         self._metrics = metrics or default_metrics
-        self._cache = cache or ResultCache(settings.cache_ttl_seconds, metrics=self._metrics)
+        # `is not None`, not `or`: ResultCache defines __len__, so an EMPTY cache is falsy and would be silently replaced by a new one
+        self._cache = cache if cache is not None else ResultCache(settings.cache_ttl_seconds, metrics=self._metrics)
 
     @contextlib.contextmanager
     def _timed(self, series: str) -> Iterator[None]:
@@ -208,6 +209,16 @@ class AdvisorService:
             log.error("analysis exceeded its %.0f s deadline", self._settings.effective_deadline_seconds)
             raise UpstreamTimeoutError() from None
 
+    def _answered_by(self, *replies: object) -> str:
+        """The model(s) that actually produced these replies: the gateway records it on each reply, so a fallback is never presented as the
+        primary model. Replies from a stand-in gateway carry no record, so the gateway's own model name is used."""
+        names: list[str] = []
+        for reply in replies:
+            name = getattr(reply, "_model_used", None) or self._gw.model_name
+            if name not in names:
+                names.append(name)
+        return ", ".join(names)
+
     def _key(self, *parts: object) -> str:
         raw = json.dumps([prompts.PROMPT_VERSION, self._gw.model_name, *parts], sort_keys=True, default=str)
         return hashlib.sha256(raw.encode()).hexdigest()
@@ -253,7 +264,7 @@ class AdvisorService:
             level_overridden=overridden,
             safety_notes=[*rt.notes, *enforce_notes],
             sources=resolve(cited_source_ids(fixed)),
-            model=self._gw.model_name,
+            model=self._answered_by(raw),
             generated_at=_now(),
         )
 
@@ -272,7 +283,8 @@ class AdvisorService:
     async def quantum(self) -> QuantumResult:
         with self._timed("task_seconds_quantum"):
             levels = await gather_failfast(*(self._quantum_level(lv) for lv in ("low", "medium", "high")))
-            return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=self._gw.model_name, generated_at=_now())
+            model = self._answered_by(*(lv.analysis for lv in levels))
+            return QuantumResult(levels=levels, conclusion=quantum_conclusion(levels), model=model, generated_at=_now())
 
     async def ask_quantum(self, question: str) -> QuantumAnswerResult:
         with self._timed("task_seconds_ask"):
@@ -291,7 +303,7 @@ class AdvisorService:
             answer=answer,
             sources=resolve(answer.source_ids),
             safety_notes=notes,
-            model=self._gw.model_name,
+            model=self._answered_by(answer),
             generated_at=_now(),
         )
 

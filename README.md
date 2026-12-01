@@ -14,6 +14,24 @@ automation level, which actions are never autonomous, and who must approve what.
 > **real patient records and personal medical information are prohibited**. Nothing here is medical, legal or financial advice.
 > Common, pattern-matched patient identifiers and patient-record-style inputs are rejected before a model call. This is best-effort screening, not guaranteed de-identification.
 
+## Quick start
+
+```powershell
+git clone https://github.com/Sushanth-Kilari/criticality-advisor.git ; cd criticality-advisor
+python -m venv .venv ; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.lock ; pip install -r requirements-dev.txt
+pytest                                                 # the offline suite: no key needed
+$env:GEMINI_API_KEY = Read-Host "Gemini API key"       # your own key; it stays in this PowerShell session
+python -m app --task all                               # runs Tasks 1, 2 and 3 with Gemini; writes outputs/*.md and outputs/*.json
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000   # or use the web interface instead
+```
+
+`python -m app` calls the same service, safety policy and validation as the web application, and **has no mock mode**: every file it writes came from a
+real model run and says which model, when and with which prompt version ([`app/cli.py`](app/cli.py)). Task 1 is one analysis, Task 2 is three (an
+administrative, a decision-support and an autonomous-clinical scenario, so the A/B/C distinction is visible), and Task 3 is the three criticality levels
+(seven Gemini calls in all). Without a key it stops with a clear message and writes nothing. Options: `--task ecommerce|medical|quantum`, `--out DIR`,
+`--scenario ID`. How the prompts are built: [docs/PROMPT_DESIGN.md](docs/PROMPT_DESIGN.md).
+
 ## Problem statement
 
 AI can now draft, classify and decide, so the real question is *how much* to automate and *with what safeguards*. The answer depends on
@@ -57,6 +75,7 @@ schema and citation validation (one repair attempt with value-free diagnostics) 
 ```
 app/
   main.py          FastAPI routes, security headers, rate limit, error handlers, /api/metrics
+  cli.py           command line: python -m app --task all writes the Task 1-3 outputs (Markdown + JSON), real Gemini only
   body_limit.py    universal request-body size limit (ASGI)
   observability.py request id, Server-Timing header, HTTP metrics (ASGI)
   metrics.py       in-process, content-free counters and duration percentiles
@@ -75,7 +94,7 @@ app/
   sources.py       verified source registry      scenarios.py  catalogue      report.py  Markdown report
   static/          index.html, styles.css, app.js (vanilla JS, no CDN, no secrets)
 docs/              RESEARCH.md (the three assessments)  EVIDENCE.md (generated)  ARCHITECTURE.md  DEPLOYMENT.md
-                   ASSIGNMENT_CHECKLIST.md  LIVE_VERIFICATION.md  ENGINEERING_QUALITY.md  BENCHMARK.md  screenshots/
+                   ASSIGNMENT_CHECKLIST.md  PROMPT_DESIGN.md  LIVE_VERIFICATION.md  ENGINEERING_QUALITY.md  BENCHMARK.md  screenshots/
 evals/             prompt-evaluation cases and a live runner
 scripts/           export_evidence.py, verify_citations.py (DOIs vs Crossref), capture_screenshots.py,
                    gemini_probe.py, gemini_schema_diagnose.py (live-API diagnostics, need your own key)
@@ -95,6 +114,8 @@ Python 3.11+ (developed and tested on 3.13) · FastAPI + Uvicorn · Pydantic v2 
 - `ChatPromptTemplate` components (role, safety rules, output rules, domain rules, few-shot edge cases) composed with LCEL (`prompt | model`). User text appears only in the human message, inside `<untrusted_user_input>`.
 - Server-side validation on top of Gemini's schema enforcement: exact counts, cross-references, verified citations, a quantum no-hype rule. One repair attempt, whose diagnostics contain field paths and error codes only (never rejected values) and are labelled untrusted data; then rejection.
 - Retries only for transient faults (429, 5xx, timeouts, connection errors, a garbled HTTP body), with exponential backoff and jitter and at most three attempts. Never for 401, 403, 400, 404 or validation failures.
+- **Optional model fallback** (`GEMINI_FALLBACK_MODEL`, off by default). If the primary model still fails on a *transient* fault after using its retries, one second model is tried, with the same attempt limit, call budget, concurrency cap and end-to-end deadline. It is never used for a permanent error (bad key, bad request, unknown model, invalid output) or for a spent call budget, and every result and output file names the model that answered. Tested with scripted models (`tests/test_model_fallback.py`); **not yet exercised against the real API**.
+- Prompt structure, the trusted/untrusted split and what is *not* claimed about the prompts: [docs/PROMPT_DESIGN.md](docs/PROMPT_DESIGN.md).
 - **Transport note.** `google-genai` 3.x requires and defaults to `httpx2`, whose exception classes are not subclasses of `httpx`'s. The gateway classifies both, and the tests run the real client against a local server so the classes are the genuine ones.
 
 ## Installation
@@ -123,6 +144,7 @@ macOS/Linux: `source .venv/bin/activate` and `cp .env.example .env`.
 |---|---|---|
 | `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`) | none | Required for AI analysis. Never sent to the browser. |
 | `GEMINI_MODEL` | `gemini-3.6-flash` | Gemini model id. **Check the [current model list](https://ai.google.dev/gemini-api/docs/models)**: ids and shutdown dates change (Google's page listed `gemini-2.5-flash` with a 2026-12-01 shutdown when this was written). |
+| `GEMINI_FALLBACK_MODEL` | unset (off) | A second model id, tried once if `GEMINI_MODEL` keeps failing on a transient fault (429, 5xx, timeout) after its retries. Must differ from `GEMINI_MODEL`. Never used for permanent errors or a spent call budget |
 | `GEMINI_TEMPERATURE` | unset | Leave unset to use Google's default (recommended for Gemini 3). |
 | `GEMINI_TIMEOUT_SECONDS` / `GEMINI_MAX_ATTEMPTS` / `GEMINI_MAX_OUTPUT_TOKENS` | 90 / 3 / 16384 | Timeout per attempt, bounded retry attempts, output cap |
 | `GEMINI_MAX_CONCURRENCY` | 4 | Most Gemini calls in flight at once (1 to 32); more wait their turn. The consolidated report asks for up to five |
@@ -166,6 +188,7 @@ pytest                           # everything that needs no key; the live tests 
 pytest -m "not browser"          # without the browser smoke tests
 pytest -m browser                # only the browser smoke tests (Playwright; skips if no browser can be launched)
 pytest -m live                   # live smoke tests against the real Gemini API (needs GEMINI_API_KEY)
+python -m app --task all            # live: run the three tasks, write outputs/ (needs a key; no mock mode)
 python -m evals.run_eval --runs 3   # live prompt evaluation over the 10 required input types (needs a key)
 ruff check . ; ruff format --check .
 node --check app/static/app.js

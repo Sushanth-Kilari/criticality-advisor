@@ -144,6 +144,7 @@ limits, request buffering); they are not implemented in this repository, so the 
 ## Known limitations
 
 - The action gate is a simulation that trusts caller-supplied approvals (above).
+- A second model can be configured (`GEMINI_FALLBACK_MODEL`); it is tried only after the primary's retries fail on a transient fault, and the model that answered is recorded on every result. Both models can still be down at once.
 - Rate limiting and the cache are in-process; use a shared store behind multiple workers or a reverse proxy, and note the limiter keys on the socket peer address (an IPv6 address as its /64; `X-Forwarded-For` is ignored). The limiter's table is bounded (`RATE_LIMIT_MAX_CLIENTS`): beyond it, unseen clients share one overflow allowance, which keeps memory bounded and prevents a flood of addresses from earning an allowance each, at the cost of throttling genuine newcomers together during a flood.
 - Injection detection is pattern-based and incomplete by nature; it is a signal, not a defence. The defence is that user text cannot change the policy.
 - Medical-input detection and PII redaction are regular-expression based: they miss names without titles, free-text descriptions that identify someone indirectly, and anything without a pattern. They do not make arbitrary text anonymous.

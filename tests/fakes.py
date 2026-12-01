@@ -87,12 +87,28 @@ class Sleeps:
         self.delays.append(delay)
 
 
-def make_gateway(model: ScriptedModel, metrics: Metrics | None = None, sleeps: Callable | None = None, **settings_kw: Any):
+def make_gateway(
+    model: ScriptedModel,
+    metrics: Metrics | None = None,
+    sleeps: Callable | None = None,
+    fallback: ScriptedModel | None = None,
+    **settings_kw: Any,
+):
+    """A real GeminiGateway around scripted models. Passing `fallback` configures GEMINI_FALLBACK_MODEL=gemini-backup and serves it from that model."""
     settings_kw.setdefault("cache_ttl_seconds", 0)
+    if fallback is not None:
+        settings_kw["GEMINI_FALLBACK_MODEL"] = "gemini-backup"
     settings = Settings(_env_file=None, GEMINI_API_KEY="test-key-not-real-0123456789", GEMINI_MODEL="gemini-test", **settings_kw)
     sleeps = sleeps or Sleeps()
     metrics = metrics or Metrics()
-    return GeminiGateway(settings, model_factory=lambda: model, sleep=sleeps, metrics=metrics), settings, metrics, sleeps
+    gateway = GeminiGateway(
+        settings,
+        model_factory=lambda: model,
+        sleep=sleeps,
+        metrics=metrics,
+        fallback_factory=(lambda: fallback) if fallback is not None else None,
+    )
+    return gateway, settings, metrics, sleeps
 
 
 class HttpStatusError(Exception):
