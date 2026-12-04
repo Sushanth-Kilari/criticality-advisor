@@ -94,18 +94,18 @@ class SecureFastAPI(FastAPI):
 
     Order, outermost first: security headers -> observability (request id, timing, HTTP metrics) -> body limit -> FastAPI (its own
     `max_body_size` stays as a second layer). The body limit runs before routing, so it protects routes that never read a body
-    (see app/body_limit.py), and a 413 still carries the security headers and a request id.
+    (see app/body_limit.py), and a 413 or 408 still carries the security headers and a request id.
     """
 
-    def __init__(self, *args, metrics_registry: Metrics | None = None, **kwargs) -> None:
+    def __init__(self, *args, metrics_registry: Metrics | None = None, body_timeout: float = 15.0, **kwargs) -> None:
         self._metrics_registry = metrics_registry or default_metrics
+        self._body_timeout = body_timeout
         super().__init__(*args, **kwargs)
 
     def build_middleware_stack(self) -> ASGIApp:
         """Wrap the framework's stack, outermost first: security headers, observability, the body limit, then FastAPI itself."""
-        return SecurityHeadersMiddleware(
-            ObservabilityMiddleware(BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES), self._metrics_registry)
-        )
+        limited = BodyLimitMiddleware(super().build_middleware_stack(), MAX_BODY_BYTES, self._body_timeout)
+        return SecurityHeadersMiddleware(ObservabilityMiddleware(limited, self._metrics_registry))
 
 
 OVERFLOW_CLIENT = "*overflow*"  # not a possible peer address, so no real client can collide with it
@@ -246,6 +246,7 @@ def create_app(settings: Settings | None = None, gateway: ModelGateway | None = 
         openapi_url=None,
         max_body_size=MAX_BODY_BYTES,
         metrics_registry=registry,
+        body_timeout=settings.request_body_timeout_seconds,
     )
 
     def require_token(request: Request) -> None:

@@ -1,6 +1,6 @@
 """The real Gemini stack against a local test server: retries use the ACTUAL installed transport exceptions.
 
-Audit P0 2.3: google-genai 3.x uses `httpx2` by default and its exceptions are not subclasses of `httpx`'s, so
+google-genai 3.x uses `httpx2` by default and its exceptions are not subclasses of `httpx`'s, so
 catching only `httpx.TimeoutException` never retried real timeouts. These tests build the genuine
 `ChatGoogleGenerativeAI` client (genuine google-genai SDK, genuine httpx2 transport) with `base_url` pointed at a
 local HTTP server, so every failure below is produced by the real network stack, not by a hand-made exception name.
@@ -113,7 +113,7 @@ async def _call(gw: GeminiGateway, **variables):
 
 
 def test_httpx2_exceptions_are_not_httpx_exceptions_so_both_namespaces_must_be_handled():
-    assert not issubclass(httpx2.ReadTimeout, httpx.TimeoutException)  # the root cause of the audit finding
+    assert not issubclass(httpx2.ReadTimeout, httpx.TimeoutException)  # why catching only httpx exceptions would miss real timeouts
     for module in (httpx, httpx2):
         for cls in (module.ReadTimeout, module.ConnectTimeout, module.PoolTimeout, module.ConnectError, module.RemoteProtocolError):
             assert is_transient(cls("synthetic")), f"{module.__name__}.{cls.__name__} must be treated as transient"

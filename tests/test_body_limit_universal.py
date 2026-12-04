@@ -1,4 +1,4 @@
-"""Universal request-body protection (second audit, P1): the limit must hold on EVERY route.
+"""Universal request-body protection: the limit must hold on EVERY route.
 
 FastAPI's `max_body_size` only counts bytes a handler actually reads, and the declared-length guard only looks at a
 header. POST /api/quantum never reads a body, so an oversized chunked request with no Content-Length (or an understated
@@ -19,7 +19,7 @@ from app.main import MAX_BODY_BYTES, create_app
 from tests.test_body_limit import CHUNK, OK_JSON, _app, asgi, chunked_post, padded
 
 ALL_POST_ROUTES = [
-    "/api/quantum",  # reads no body: the audit's bypass
+    "/api/quantum",  # reads no body, so a limit that only counts what a handler reads would miss it
     "/api/quantum/ask",
     "/api/assess/ecommerce",
     "/api/assess/medical",
@@ -29,7 +29,7 @@ ALL_POST_ROUTES = [
 ]
 
 
-# ---------------------------------------------------------------- the audit's reproduction, and its variants
+# ---------------------------------------------------------------- the bypass reproduced, and its variants
 
 
 async def test_oversized_chunked_body_without_content_length_never_reaches_the_quantum_endpoint():

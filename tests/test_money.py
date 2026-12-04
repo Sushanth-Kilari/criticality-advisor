@@ -1,4 +1,4 @@
-"""Currency handling (audit 4.4): amount and currency travel together; INR is never silently USD."""
+"""Currency handling: amount and currency travel together; INR is never silently USD."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_each_supported_currency_is_recognised_with_its_amount(text, currency, a
 
 
 def test_inr_is_not_banded_as_usd():
-    """Audit finding: the old parser turned 20,000 rupees into 20,000 (USD) -> band 5. It is band 3 in INR."""
+    """Regression: an earlier parser turned 20,000 rupees into 20,000 (USD) -> band 5. It is band 3 in INR."""
     inr = money.read_financials("Refund ₹20,000 to the customer")
     usd = money.read_financials("Refund $20,000 to the customer")
     assert inr.band == 3 and usd.band == 5

@@ -1,6 +1,6 @@
 """Payment capture: the policy engine and the simulated action gate must communicate the same approval requirements.
 
-Second audit, P1: the classifier puts any payment/capture task in financial band 5 (so the policy says dual approval is
+The classifier puts any payment/capture task in financial band 5 (so the policy says dual approval is
 required), but the gate treated `capture_payment` as band 4 and never surfaced the dual-approval requirement; a 10 USD
 capture with two role labels came back plainly "allowed". The gate stays a simulation: role labels are caller-supplied
 strings, never evidence that two different people approved, and the responses must say so.

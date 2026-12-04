@@ -1,4 +1,4 @@
-"""Request-size enforcement (audit 4.2): the limit is applied to the bytes actually streamed, not to a header.
+"""Request-size enforcement: the limit is applied to the bytes actually streamed, not to a header.
 
 The old middleware only looked at Content-Length, so a request with no Content-Length (chunked), a wrong one, or
 an unparsable one was never limited. These tests drive the ASGI app directly (to control chunks and headers
@@ -77,7 +77,7 @@ def padded(size: int) -> bytes:
     return OK_JSON + b" " * (size - len(OK_JSON))  # trailing whitespace keeps it valid JSON
 
 
-# ---------------------------------------------------------------- the bypasses named in the audit
+# ---------------------------------------------------------------- the ways around a header-only limit
 
 
 async def test_streamed_body_without_content_length_is_rejected_and_reading_stops_early():

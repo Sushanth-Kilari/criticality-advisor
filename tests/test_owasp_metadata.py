@@ -1,4 +1,4 @@
-"""Third audit: the OWASP 2026 release day is disputed between official surfaces (3 vs 4 August), so none may be asserted.
+"""The OWASP 2026 release day is disputed between official surfaces (3 vs 4 August), so none may be asserted.
 
 The year, version, status, official URL and the ten 2026 identifiers stay accurate.
 """

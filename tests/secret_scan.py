@@ -1,4 +1,4 @@
-"""Repository secret scanner used by the test suite (audit 4.1).
+"""Repository secret scanner used by the test suite.
 
 It scans EVERY non-ignored file, tests included: tracked files from `git ls-files` plus untracked, non-ignored
 files, because new work is untracked until the owner commits it. This module must not itself contain a complete

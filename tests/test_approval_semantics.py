@@ -1,4 +1,4 @@
-"""Third audit: financial band 4 ("two role approvals") and band 5 ("dual approval: two different people") must stay distinct.
+"""Financial band 4 ("two role approvals") and band 5 ("dual approval: two different people") must stay distinct.
 
 Behaviour is unchanged (the required roles are identical at bands 4 and 5; only the stated separation-of-duties rule differs).
 These tests pin that distinction in the policy, the gate, the HTTP response, the UI strings and the documents, and pin that no

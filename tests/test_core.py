@@ -234,7 +234,7 @@ def _act(**kw):
 
 
 def test_small_refund_with_only_user_confirmation_is_denied():
-    """Audit P0: a generic confirmation must never substitute for the support_lead the policy requires."""
+    """A generic confirmation must never substitute for the support_lead the policy requires."""
     d = _act(amount_usd=18, user_confirmed=True)
     assert not d.allowed and d.decision == "require_approval" and d.missing == ["support_lead"]
 

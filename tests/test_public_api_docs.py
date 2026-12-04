@@ -1,8 +1,7 @@
 """The public API of app/ stays documented.
 
-A portal review of the project said parts of the code "could benefit from ... better documentation". An audit found every module documented but
-133 public names without a docstring, including the central ones. The meaningful public API was documented from the code as it behaves; these
-tests keep it that way, and require every error class (the thing callers and operators meet when something fails) to explain itself.
+Every module has a docstring, and so does the meaningful public API, written from the code as it behaves. These tests keep it that way, and
+require every error class (what callers and operators meet when something fails) to explain itself.
 """
 
 from __future__ import annotations

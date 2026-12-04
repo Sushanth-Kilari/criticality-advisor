@@ -1,6 +1,6 @@
 """Free-text classification fails closed.
 
-An independent review showed that a risky custom task phrased without trigger words ("give the customer their money back automatically, no limit",
+Without the fail-closed rule, a risky custom task phrased without trigger words ("give the customer their money back automatically, no limit",
 "let the model decide which patients need the emergency room") was read as low risk. These tests pin the fix and its honest limits:
 
   * custom e-commerce wording that nothing recognises needs human approval instead of being assumed harmless;

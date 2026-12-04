@@ -1,4 +1,4 @@
-"""The model-call budget bounds the TOTAL number of Gemini calls per window, whatever the number of clients (an independent review found that 60
+"""The model-call budget bounds the TOTAL number of Gemini calls per window, whatever the number of clients (without it, 60
 addresses, each within its own rate limit, made 720 model calls). It counts real upstream attempts, costs nothing for cached or shared answers, and
 a spent budget is refused with an exact Retry-After and never retried."""
 

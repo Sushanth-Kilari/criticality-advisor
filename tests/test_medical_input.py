@@ -1,4 +1,4 @@
-"""Medical input safety (audit P0 2.2): patient-identifying text is rejected BEFORE any Gemini request."""
+"""Medical input safety: patient-identifying text is rejected BEFORE any Gemini request."""
 
 from __future__ import annotations
 

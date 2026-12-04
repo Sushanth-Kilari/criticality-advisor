@@ -118,9 +118,9 @@ stops at the limit (so buffering is bounded by 64 KB plus one chunk), returns 41
 unchanged as one `http.request` message. A client that disconnects mid-body never reaches the route. An earlier design relied on `FastAPI(max_body_size=...)`, which only counts bytes
 a handler reads, and a declared-length check, which only reads a header; a chunked oversized body sent to the body-less `POST /api/quantum` therefore ran the handler and spent model
 calls. `max_body_size` is kept as a second layer. Limitation: a body up to the limit is buffered in memory per request, which is small by design.
-**The limit bounds size, not time:** because the middleware waits for the whole body before dispatch, a slow or stalled client holds its connection open until the server ends it,
-and neither the middleware nor Uvicorn has a header- or body-read timeout. A public deployment needs reverse-proxy or server protections (header and body read timeouts, connection
-limits, request buffering); they are not implemented in this repository, so the demo is not production-hardened. See [DEPLOYMENT.md](DEPLOYMENT.md).
+**The middleware bounds size and time:** the whole body must arrive within `REQUEST_BODY_TIMEOUT_SECONDS` (default 15) or the answer is 408 and nothing is dispatched.
+It cannot bound a client that is slow to send its request headers, which never reaches the application; neither can Uvicorn. A public deployment needs reverse-proxy or server
+protections (header read timeouts, connection limits, request buffering); they are not implemented in this repository, so the demo is not production-hardened. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Key decisions and trade-offs
 

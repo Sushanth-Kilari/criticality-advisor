@@ -1,4 +1,4 @@
-"""Medical privacy wording (second audit, P1): no document or UI string may imply that every patient identifier is rejected.
+"""Medical privacy wording: no document or UI string may imply that every patient identifier is rejected.
 
 The medical input screening is best-effort pattern matching. These tests keep the README, the research and architecture documents,
 CLAUDE.md and the UI saying the same precise thing, and keep the real restrictions (prohibition on real patient records, no

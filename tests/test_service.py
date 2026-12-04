@@ -174,7 +174,7 @@ async def test_pii_is_redacted_before_the_model_sees_it():
 
 
 async def test_medical_input_with_identifiers_is_rejected_not_warned_about():
-    """Audit P0: the old behaviour warned and still sent the text to Gemini. Now it is rejected first (see test_medical_input.py)."""
+    """Regression: an earlier version warned and still sent the text to Gemini. Now it is rejected first (see test_medical_input.py)."""
     gw = FakeGateway()
     with pytest.raises(InvalidInputError):  # PatientDataRejectedError is an InvalidInputError (HTTP 422)
         await _svc(gw).assess(Domain.MEDICAL, DomainRequest(task="Summarise record MRN: A1234567 for DOB: 04/05/1980"))

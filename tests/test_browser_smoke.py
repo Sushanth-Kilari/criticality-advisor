@@ -1,4 +1,4 @@
-"""Browser smoke test: the real UI in a real browser, served by a real uvicorn server (audit: not just JS syntax checks).
+"""Browser smoke test: the real UI in a real browser, served by a real uvicorn server (not just JavaScript syntax checks).
 
 What it proves: the three challenge modules load, the main interactions work end to end (button -> HTTP -> rendered
 result), safety warnings are visible, errors are shown, and the page triggers no console errors or CSP violations.

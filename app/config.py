@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # Most distinct clients the rate limiter tracks at once. Beyond it, clients not yet tracked share ONE overflow allowance (throttled, never
     # exempt), so memory stays bounded however many addresses a flood uses. Worst case is about max_clients x rate_limit_per_minute timestamps.
     rate_limit_max_clients: int = Field(default=10_000, ge=2, le=1_000_000)
+    # The whole request body must arrive within this many seconds or the answer is 408 and no route runs. One deadline for the complete body, so
+    # trickled bytes cannot extend it. Bodies are at most 64 KB, so the default is generous. It cannot cover slow request headers (a proxy must).
+    request_body_timeout_seconds: float = Field(default=15.0, gt=0, le=300)
     cache_ttl_seconds: int = Field(default=900, ge=0)
     log_level: str = "INFO"
     cors_origins: str = ""  # comma-separated; empty = same-origin only

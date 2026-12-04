@@ -1,4 +1,4 @@
-"""Caching and in-flight de-duplication, proven rather than assumed (audit, performance and resilience).
+"""Caching and in-flight de-duplication, proven rather than assumed (performance and resilience).
 
 * identical concurrent requests share ONE upstream request;
 * the cache key changes when the model, the prompt version or any relevant input changes;

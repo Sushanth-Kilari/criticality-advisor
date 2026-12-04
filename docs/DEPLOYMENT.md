@@ -1,38 +1,39 @@
 # Deployment notes and operational limits
 
 This repository ships an application and a demo command (`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`). It does **not** ship
-a reverse proxy, a container image, TLS, authentication, or any infrastructure configuration, and none of the protections below is
-implemented here. They are requirements for anyone who exposes the service beyond a local demo. This prototype is not production-hardened.
+a reverse proxy, a container image, TLS, authentication, or any infrastructure configuration, and none of the infrastructure protections below is implemented here
+(the application's own deadline for a request body, described next, does not replace them). They are requirements for anyone who exposes the service beyond a local demo. This prototype is not production-hardened.
 
 ## What the application does, and what it cannot do
 
 `app/body_limit.py` bounds the **size** of a request body: it counts the real bytes of the ASGI stream, returns 413 once the limit
 (64 KB) is passed, never runs a route for a rejected request, and replays an accepted body to the route unchanged.
 
-It does **not** bound the **time** a client takes to send a request. To enforce the limit before any route runs, the middleware waits for
-the whole body (up to 64 KB) to arrive before dispatching. A client that opens a connection and then sends bytes very slowly, or sends
-headers and stalls, is therefore held open for as long as the server lets it. That is the classic slow-client ("slowloris") resource-exhaustion
-pattern, and application-level size enforcement does not replace infrastructure-level protection against it.
-`tests/test_slow_client.py` pins this honestly: a stalled body is never dispatched to a route and spends no model calls, and the application
-has no timer of its own that would end the wait.
+It also bounds the **time** a request body may take: the whole body must arrive within `REQUEST_BODY_TIMEOUT_SECONDS` (default 15), or the answer is 408, the connection is
+closed and no route or model call runs. It is one deadline for the complete body, so trickled bytes cannot extend it. `tests/test_slow_client.py` checks this against the
+ASGI application and a real Uvicorn server.
 
-What the application does not do either: header-read or body-read timeouts, per-IP connection limits, TLS, authentication, shared rate limiting
-across workers (the limiter and cache are in-process), spending caps on Gemini.
+It does **not** bound the time a client takes to send its request **headers**: the application is not called until they are complete. A client that opens a connection and
+stalls in the headers is held for as long as the server lets it, and many such connections are the classic slow-client ("slowloris") resource-exhaustion pattern. An
+application-level limit does not replace infrastructure-level protection against it.
+
+What the application does not do either: request-header read timeouts, per-IP connection limits, TLS, authentication, shared rate limiting
+across workers (the limiter and cache are in-process), spending caps on the Gemini account.
 
 ## What the ASGI server provides (Uvicorn 0.55, the version pinned in `requirements.lock`)
 
 Uvicorn offers `--timeout-keep-alive` (closes an **idle** keep-alive connection), `--limit-concurrency` (caps concurrent connections or tasks and
 answers 503 beyond it), `--h11-max-incomplete-event-size` (caps the bytes of a request line or header block the h11 parser will buffer, default
 16 KiB), `--backlog`, `--limit-max-requests` and `--timeout-graceful-shutdown`. It has **no option for a request-header read timeout or a
-request-body read timeout**, so Uvicorn alone does not stop a client that trickles bytes on an open connection. Run it behind a reverse
-proxy that does.
+request-body read timeout**, so Uvicorn alone does not stop a slow client. The application bounds the body itself (above); only a reverse proxy can bound the headers, so run it
+behind one.
 
 ## Requirements for a public deployment
 
 | Protection | Why it matters here | Consequence of setting it too tight | How to choose |
 |---|---|---|---|
 | **Request-header timeout** at the reverse proxy (for nginx, `client_header_timeout`) | Ends connections that open and never finish their headers | Legitimate clients on very slow or lossy links are cut off | Measure real client behaviour; start from the proxy's documented default and tighten only with evidence |
-| **Request-body read timeout** at the proxy (nginx `client_body_timeout`: the gap between two reads, not the total time) | The app waits for the whole body before dispatch; the proxy must end a stalled upload | Large legitimate uploads on slow links fail; this app's bodies are at most 64 KB, so a short value is realistic here | Size it to the 64 KB limit, not to general uploads |
+| **Request-body read timeout** at the proxy (nginx `client_body_timeout`: the gap between two reads, not the total time) | The application ends a body that has not fully arrived in time (408), but a proxy ends it earlier, before it occupies a Python connection | Large legitimate uploads on slow links fail; this app's bodies are at most 64 KB, so a short value is realistic here | Size it to the 64 KB limit, not to general uploads |
 | **Request-size limit at the proxy** (nginx `client_max_body_size`) set at or below the application's 64 KB, so oversized requests are refused before reaching Python | Rejects oversized bodies cheaply and early; the app limit stays as the second layer | If set below 64 KB, legitimate requests get 413 from the proxy with a different body | Keep the two limits equal or the proxy slightly larger, and test both |
 | **Request buffering at the proxy** (nginx buffers the request by default; `proxy_request_buffering` must not be turned off) | The proxy absorbs slow uploads and forwards a complete request to the app, so slow clients tie up the proxy, not a Python worker | Turning it off streams slow bodies straight to the app and removes this benefit | Leave it on |
 | **Connection limits per client address and in total** (nginx `limit_conn`, plus `--limit-concurrency` on Uvicorn as a last guard) | Bounds how many connections one client, or all clients, can hold open | Clients behind one shared address (offices, carrier NAT) share the budget; too low a total returns 503 to everyone under load | Set from measured peak concurrency; the model-call path is slow (up to the 90 s Gemini timeout), so it needs headroom |

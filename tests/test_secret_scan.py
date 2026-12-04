@@ -1,4 +1,4 @@
-"""Secret scanning of the whole repository, tests included (audit 4.1)."""
+"""Secret scanning of the whole repository, tests included."""
 
 from __future__ import annotations
 

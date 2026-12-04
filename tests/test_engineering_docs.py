@@ -111,7 +111,7 @@ def test_the_benchmark_numbers_quoted_in_the_page_come_from_the_committed_benchm
             assert any(abs(n - float(quoted)) <= 0.5 for n in table_numbers), quoted
 
 
-# ------------------------------------------------------------------ the claims an independent review found unsupported are now stated correctly
+# ------------------------------------------------------------------ claims that must stay stated exactly
 
 README = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
 ARCH = " ".join((ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8").split())

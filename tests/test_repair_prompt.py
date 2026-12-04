@@ -1,4 +1,4 @@
-"""Prompt-injection through validation repair (audit 4.3).
+"""Prompt-injection through validation repair.
 
 Attack path: hostile text (from the user, or echoed by the model) ends up in a field that fails validation; if the
 validation message embedded the rejected value, it would be pasted back into the repair prompt as an instruction.

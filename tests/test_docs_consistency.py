@@ -1,4 +1,4 @@
-"""The documentation must match the code (audit: counts and references drifted before).
+"""The documentation must match the code (counts and references can drift).
 
 These tests fail when a source id is renamed but a document still cites the old one, when source counts in the prose no
 longer match the registry, when EVIDENCE.md is stale, or when a retired metric name comes back.
@@ -94,3 +94,18 @@ def test_quantum_echoes_sources_are_kept_separate_and_no_molecular_speedup_is_cl
     assert "not yet beyond classical" in blog.key_finding or "not yet beyond classical" in nmr.limitations
     for s in (nature, blog, nmr):
         assert "speedup for molecular" not in s.key_finding.lower()
+
+
+def test_the_tests_readme_names_every_test_file_and_its_links_exist():
+    """tests/README.md tells a reader which layers use real components; a new test file must be placed in a layer."""
+    import re
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent
+    text = (here / "README.md").read_text(encoding="utf-8")
+    missing = sorted(p.name for p in here.glob("test_*.py") if f"`{p.name}`" not in text)
+    assert not missing, f"tests/README.md does not place these files in a layer: {missing}"
+    for target in re.findall(r"\]\((\.\./[^)#]+)\)", text):
+        assert (here / target).exists(), target
+    assert "cannot prove what Google will actually reply" in " ".join(text.split())
+    assert "tests/README.md" in (here.parent / "README.md").read_text(encoding="utf-8")
